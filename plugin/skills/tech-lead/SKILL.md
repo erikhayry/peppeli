@@ -4,7 +4,7 @@ description: Tech lead for the peppeli pipeline's requirements ledger. Consults 
 argument-hint: 'consult <issue> | reconcile <pr> | audit'
 disable-model-invocation: true
 model: sonnet
-allowed-tools: Read Grep Glob Edit Write Bash(gh issue view *) Bash(gh issue list *) Bash(gh issue comment *) Bash(gh issue create *) Bash(gh pr view *) Bash(gh pr create *) Bash(gh pr comment *) Bash(gh pr diff *) Bash(gh api *) Bash(git *) Bash(npx peppeli check-requirements)
+allowed-tools: Read Grep Glob Edit Write Bash(gh issue view *) Bash(gh issue list *) Bash(gh issue comment *) Bash(gh issue create *) Bash(gh pr view *) Bash(gh pr create *) Bash(gh pr comment *) Bash(gh pr diff *) Bash(gh api *) Bash(git *) Bash(pnpm exec peppeli check-requirements) Bash(npx peppeli check-requirements)
 ---
 
 # Tech lead
@@ -52,14 +52,15 @@ consistent, no new review lessons" on the PR.
 
 ## audit
 
-1. `npx peppeli check-requirements`; any failure is a finding.
+1. `peppeli check-requirements`; any failure is a finding.
 2. For each requirement, check that the tagged tests actually assert the
    statement (`commands.listTests` with the tag, e.g. `@REQ-12-1`, when the project
    has it; otherwise Grep the test directories for the tag) and that the code still
    behaves that way.
 3. Look for behaviour in the code that no requirement covers.
 4. On GitHub, peppeli's `audit-inputs.sh` has already run (locally, ask the human
-   to run `bash "$(npx peppeli root)/scripts/audit-inputs.sh"` first). Read its output:
+   to run `bash "$(pnpm exec peppeli root)/scripts/audit-inputs.sh"` first, or
+   `npx peppeli root` without pnpm). Read its output:
    - `.agent-tmp/audit-ci.md`: CI failures and re-runs of the last week. A
      re-run that passed is a flaky-test candidate; open the run to find the test.
    - `.agent-tmp/audit-issues.md`: blocked issues, and issues stuck in one

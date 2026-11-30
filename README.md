@@ -33,10 +33,13 @@ sessions; the CLI in `node_modules` updates when a project bumps its dependency.
 ## Set up a repository
 
 ```sh
-pnpm add -D github:erikhayry/peppeli#v1   # or npm install -D …
-npx peppeli init
-npx peppeli sync-labels
+pnpm add -D github:erikhayry/peppeli#v1
+pnpm exec peppeli init
+pnpm exec peppeli sync-labels
 ```
+
+With npm: `npm install -D github:erikhayry/peppeli#v1`, then `npx peppeli …`.
+In a pnpm project use `pnpm exec`; `npx` fails where the project requires pnpm.
 
 Then follow the steps `init` prints: [docs/setup.md](docs/setup.md).
 

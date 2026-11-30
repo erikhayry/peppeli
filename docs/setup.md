@@ -1,12 +1,14 @@
 # Setting up a repository
 
+Commands below use pnpm; with npm, use `npx peppeli` instead of `pnpm exec peppeli`.
+
 1. **Install** the CLI as a dev dependency, from the `v1` tag:
 
    ```sh
    pnpm add -D github:erikhayry/peppeli#v1
    ```
 
-2. **Run `npx peppeli init`.** It writes three short workflows
+2. **Run `pnpm exec peppeli init`.** It writes three short workflows
    (`.github/workflows/agents.yml`, `pipeline.yml`, `regenerate.yml`), a
    `peppeli.config.json` guessed from `package.json`, the plugin in
    `.claude/settings.json`, `docs/rules/pipeline.md`, and `.agent-tmp/` in
@@ -16,7 +18,7 @@
    run, how a job sets the project up, and the name of your CI workflow and its
    required check.
 
-4. **Labels:** `npx peppeli sync-labels` (needs `gh` logged in).
+4. **Labels:** `pnpm exec peppeli sync-labels` (needs `gh` logged in).
 
 5. **GitHub:**
    - Install the [Claude GitHub App](https://github.com/apps/claude) on the
@@ -29,14 +31,14 @@
 6. **CI:** add a step that keeps agents out of their own instructions:
 
    ```yaml
-   - run: npx peppeli check-agent-commits "origin/${{ github.base_ref }}...HEAD"
+   - run: pnpm exec peppeli check-agent-commits "origin/${{ github.base_ref }}...HEAD"
      if: github.event_name == 'pull_request'
    ```
 
-   If the ledger and changelog are on, also run `npx peppeli check-requirements`
-   and `npx peppeli changelog check`. For failed tests to reach the developer, upload
+   If the ledger and changelog are on, also run `pnpm exec peppeli check-requirements`
+   and `pnpm exec peppeli changelog check`. For failed tests to reach the developer, upload
    a Markdown list of them as the artifact `ci-failures`
-   (`npx peppeli ci-failures <playwright-results.json>` makes one from Playwright's
+   (`pnpm exec peppeli ci-failures <playwright-results.json>` makes one from Playwright's
    JSON report).
 
 7. **Rules:** write the project's conventions in `docs/rules/`, and the

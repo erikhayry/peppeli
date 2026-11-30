@@ -40,7 +40,12 @@ try {
 	expect(validate(config).length === 0, `config invalid: ${validate(config).join('; ')}`);
 	expect(config.setup.pnpm === '12.6.0', `pnpm version: ${config.setup.pnpm}`);
 	expect(config.commands.checks[0] === 'pnpm run lint', `checks: ${config.commands.checks}`);
+	expect(config.commands.checks.includes('pnpm exec peppeli check-requirements'), `checks: ${config.commands.checks}`);
 	expect(config.commands.test === 'pnpm run test', `test: ${config.commands.test}`);
+
+	expect(readFileSync(join(dir, 'docs/requirements.md'), 'utf8').startsWith('# Requirements'), 'no starter ledger');
+	const ledger = execFileSync(process.execPath, [bin, 'check-requirements'], { cwd: dir, env, encoding: 'utf8' });
+	expect(ledger.startsWith('0 requirements'), `starter ledger check: ${ledger}`);
 
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 	expect(settings.enabledPlugins['x@y'] === true, 'settings: existing plugin lost');
@@ -52,6 +57,22 @@ try {
 	writeFileSync(join(dir, '.gitignore'), 'node_modules\n/.agent-tmp/\n');
 	const second = execFileSync(process.execPath, [bin, 'init', '--ref', 'v9'], { cwd: dir, env, encoding: 'utf8' });
 	expect(!/^(created|updated)/m.test(second), `second run changed files:\n${second}`);
+
+	// No .gitignore yet: the new one ignores dependencies too.
+	const bare = mkdtempSync(join(tmpdir(), 'peppeli-init-'));
+	execFileSync('git', ['init', '--quiet', bare]);
+	execFileSync(process.execPath, [bin, 'init'], { cwd: bare, env, stdio: 'pipe' });
+	expect(readFileSync(join(bare, '.gitignore'), 'utf8').startsWith('node_modules/\n'), 'new .gitignore lacks node_modules/');
+	// Without a ledger the check says what to do instead of throwing.
+	rmSync(join(bare, 'docs/requirements.md'));
+	let missing = '';
+	try {
+		execFileSync(process.execPath, [bin, 'check-requirements'], { cwd: bare, env, stdio: 'pipe' });
+	} catch (error) {
+		missing = String(error.stderr);
+	}
+	expect(missing.startsWith('No requirements ledger at docs/requirements.md.'), `missing ledger: ${missing}`);
+	rmSync(bare, { recursive: true, force: true });
 } finally {
 	rmSync(dir, { recursive: true, force: true });
 }

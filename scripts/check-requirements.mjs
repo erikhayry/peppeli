@@ -22,10 +22,31 @@ const root = repoRoot();
 const ledgerPath = join(root, ledger);
 const errors = [];
 
+if (!existsSync(ledgerPath)) {
+	console.error(
+		`No requirements ledger at ${ledger}. Create it (\`peppeli init\` writes a starter), set \`requirements.ledger\` to where it is, or turn the ledger off with \`"requirements": false\` in peppeli.config.json.`,
+	);
+	process.exit(1);
+}
+
 // --- Ledger ---------------------------------------------------------------
 const requirements = new Map();
 let current = null;
+// Examples inside HTML comments and code blocks are not requirements.
+let inComment = false;
+let inFence = false;
 for (const [index, line] of readFileSync(ledgerPath, 'utf8').split('\n').entries()) {
+	if (/^\s*(```|~~~)/.test(line)) {
+		inFence = !inFence;
+		continue;
+	}
+	if (!inFence && (inComment || line.includes('<!--'))) {
+		inComment = !line.includes('-->') || line.lastIndexOf('<!--') > line.lastIndexOf('-->');
+		continue;
+	}
+	if (inFence) {
+		continue;
+	}
 	const heading = line.match(/^### (\S+)\s+(.*)$/);
 	if (heading) {
 		const [, id, title] = heading;

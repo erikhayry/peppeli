@@ -22,7 +22,7 @@ it well (peppeli's protocol, "Models").
   `plugin/` and `.github/workflows/`.
 - Or costs: `costs.csv` on the `bookkeeping` branch
   (`git show origin/bookkeeping:costs.csv`) or `docs/costs.csv`, summarised
-  with `npx peppeli costs summary <file>`.
+  with `peppeli costs summary <file>`.
 
 ## Checklist: workflows
 

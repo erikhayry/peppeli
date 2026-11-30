@@ -1,7 +1,7 @@
 # peppeli.config.json
 
-Every key is optional; `npx peppeli config` prints the config with the defaults
-filled in, and `npx peppeli config check` validates it. `peppeli.schema.json` gives
+Every key is optional; `peppeli config` prints the config with the defaults
+filled in, and `peppeli config check` validates it. `peppeli.schema.json` gives
 editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 
 | Key                         | Default                 | What it is                                                                  |
