@@ -1,0 +1,346 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"title": "peppeli.config.json",
+	"description": "Project settings for peppeli. docs/config.md explains each key.",
+	"type": "object",
+	"additionalProperties": false,
+	"properties": {
+		"defaultBranch": {
+			"type": "string",
+			"default": "main"
+		},
+		"ci": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"workflow": {
+					"type": "string",
+					"default": "ci.yml"
+				},
+				"name": {
+					"type": "string",
+					"default": "CI"
+				},
+				"check": {
+					"type": "string",
+					"default": "test"
+				}
+			}
+		},
+		"workflows": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"agents": {
+					"type": "string",
+					"default": "agents.yml"
+				},
+				"regenerate": {
+					"type": "string",
+					"default": "regenerate.yml"
+				}
+			}
+		},
+		"wipLimit": {
+			"type": "number",
+			"default": 5
+		},
+		"rules": {
+			"type": "string",
+			"default": "docs/rules"
+		},
+		"requirements": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"ledger": {
+							"type": "string",
+							"default": "docs/requirements.md"
+						},
+						"testDirs": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"testSuffixes": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"lastLegacyId": {
+							"type": "number",
+							"default": 0
+						}
+					}
+				},
+				{
+					"const": false
+				}
+			]
+		},
+		"changelog": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"dir": {
+							"type": "string",
+							"default": "changelog"
+						}
+					}
+				},
+				{
+					"const": false
+				}
+			]
+		},
+		"commands": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"checks": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"test": {
+					"type": "string",
+					"default": ""
+				},
+				"testOne": {
+					"type": "string",
+					"default": ""
+				},
+				"listTests": {
+					"type": "string",
+					"default": ""
+				},
+				"updateSnapshots": {
+					"type": "string",
+					"default": ""
+				}
+			}
+		},
+		"setup": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"node": {
+					"type": "string",
+					"default": "24"
+				},
+				"pnpm": {
+					"type": "string",
+					"default": ""
+				},
+				"commands": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"container": {
+			"type": "string",
+			"default": ""
+		},
+		"env": {
+			"type": "object",
+			"additionalProperties": {
+				"type": "string"
+			}
+		},
+		"plugins": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"marketplaces": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"enabled": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
+		"tools": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
+		"roles": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"plan": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"test": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"develop": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"reviewer": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"triage": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"tech-lead": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"audit": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				},
+				"automate": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"model": {
+							"type": "string"
+						},
+						"turns": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				}
+			}
+		},
+		"merge": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"json": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"union": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"regenerate": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"paths": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
+						"command": {
+							"type": "string",
+							"default": ""
+						}
+					}
+				}
+			}
+		},
+		"sonar": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"project": {
+					"type": "string",
+					"default": ""
+				}
+			}
+		},
+		"lightPaths": {
+			"type": "string",
+			"default": "^(docs/|changelog/|\\.claude/|[^/]+\\.md$)"
+		},
+		"$schema": {
+			"type": "string"
+		}
+	}
+}

@@ -1,0 +1,46 @@
+# Runs peppeli's agent pipeline: https://github.com/erikhayry/peppeli
+# Written by `peppeli init`. The triggers live here; everything else is in peppeli,
+# so a change to the pipeline reaches this repository when the {{REF}} tag moves.
+name: Agents
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+  pull_request:
+    types: [closed]
+  # The weekly tech-lead audit: Mondays 06:00 UTC.
+  schedule:
+    - cron: '0 6 * * 1'
+  # Used by the pipeline and the hand-off check (events from GITHUB_TOKEN start no
+  # runs, dispatches do).
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Issue to start; runs the role for its status:* label
+        required: false
+      audit:
+        description: Run the weekly /peppeli:tech-lead audit now instead
+        type: boolean
+        default: false
+
+# The most any job in peppeli's agents workflow needs; each job asks for less.
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+  id-token: write
+  actions: write
+
+jobs:
+  agents:
+    uses: erikhayry/peppeli/.github/workflows/agents.yml@{{REF}}
+    with:
+      ref: {{REF}}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

@@ -1,0 +1,48 @@
+# Pipeline upkeep
+
+The Pipeline workflow does the work that needs no AI. It runs when the default
+branch moves, when a CI run finishes, when an issue closes and every 15 minutes.
+It only acts on a pipeline PR (branch `issue-<n>-…`) whose issue is
+`status:needs-human`; earlier stages are still changing the code.
+
+| When                                                    | What happens (script)                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The default branch moved and the PR is behind it        | It is merged into the branch and CI runs again, so what you merge was tested against what it lands on (`sync-branches.sh`, `merge-main.sh`, `start-ci.sh`) |
+| …and both sides changed a file in `merge.json`          | Merged per key (`merge-json.mjs`)                                                                                                                      |
+| …and both sides changed a file in `merge.union`         | Both sides' lines are kept                                                                                                                             |
+| …and both sides changed a generated file                | The default branch's version is taken, and the regenerate workflow renders it again from the merged code and commits it                                |
+| …and anything else conflicts                            | `/develop` merges it (`conflict-bounce.sh`; blocked after 2 rounds)                                                                                    |
+| The required check fails on the PR's newest commit      | `/develop` gets the failed steps and tests (`checks-bounce.sh`; blocked after 2 rounds)                                                                |
+| SonarCloud fails on the PR's newest commit              | `/develop` gets the findings (`sonar-bounce.sh`; blocked after 2 rounds)                                                                               |
+| CI fails on the default branch                          | The failed jobs run again once. A second failure opens one `main-broken` issue and starts `/plan`; it closes when the branch is green (`main-health.sh`) |
+| A WIP slot is free                                      | The oldest queued issues start (`pipeline-wip.sh`)                                                                                                     |
+
+- The pipeline's push starts no CI run, and GitHub holds the PR's own run for
+  approval. `start-ci.sh` approves that run; only when none appears does it
+  dispatch your CI workflow, whose result the PR doesn't count.
+- A commit is sent back once. Moving a blocked issue back to `status:needs-human`
+  without a new commit leaves it with you.
+- Turn on **auto-merge** for a PR instead of waiting for CI on the merged branch.
+- The pipeline pushes with `GITHUB_TOKEN`, which may not push workflow files.
+  After the default branch changes a file in `.github/workflows/`, the merge into
+  each open branch is yours: the issue gets one comment saying so.
+
+## Agents workflow
+
+| You do                                                                     | Runs                                                       |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Add `status:idea` to an issue, or answer the planner's questions there     | `/peppeli:plan <n>`                                        |
+| Add `type:bug` to an issue that has no `status:*` label yet                | `/peppeli:plan <n>` (the workflow adds `status:idea`)      |
+| Add `status:needs-tests` (or a skill hands off to it)                      | `/test` → `/develop` → `/reviewer`, each started by a label |
+| Comment or review on a pipeline PR while the issue is `status:needs-human` | `/peppeli:triage <n>`                                      |
+| Merge a pipeline PR (branch `issue-<n>-…`)                                 | `/peppeli:tech-lead reconcile <pr>`                        |
+| Nothing: Mondays 06:00 UTC, or dispatch Agents with `audit` ticked         | `/peppeli:tech-lead audit`, then `/peppeli:automate`       |
+
+- One agent runs per issue at a time. A failed or timed-out run sets
+  `status:blocked` and links the run. A run that ends without its hand-off comment
+  is retried once, then blocked.
+- Bots never start a stage, so follow-up issues agents file wait for you.
+- **Bookkeeping:** every run appends a row to `costs.csv` on the `bookkeeping`
+  branch and updates one "Cost so far" comment on the issue (an API-price
+  estimate). `trust.csv` there measures how often the planner's suggestions are
+  accepted and PRs merge without changes. The weekly audit copies both to `docs/`.

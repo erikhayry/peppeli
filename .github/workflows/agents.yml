@@ -1,0 +1,616 @@
+# Label-driven agent pipeline (plugin/protocol.md). A project calls this from its
+# own .github/workflows/agents.yml (`peppeli init` writes it), which holds the
+# triggers; everything else is here. Each run invokes one role skill of the peppeli
+# plugin for one issue. Everything that needs no AI is in pipeline.yml.
+#
+# Trust: the project's peppeli.config.json is always read from the default branch,
+# never from an issue branch, because it says which commands agent jobs run and
+# which tools agents get.
+name: Agents
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The peppeli ref whose scripts and plugin to use; keep it equal to the ref in `uses:`
+        type: string
+        default: v1
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Routing is cheap: no container, so events that start nothing finish in seconds.
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # to add status:idea when a bug starts the planner
+      pull-requests: read
+    env:
+      GH_REPO: ${{ github.repository }}
+    outputs:
+      skill: ${{ steps.route.outputs.skill }}
+      target: ${{ steps.route.outputs.target }}
+      issue: ${{ steps.route.outputs.issue }}
+      queued: ${{ steps.route.outputs.queued }}
+      turns: ${{ steps.route.outputs.turns }}
+      model: ${{ steps.route.outputs.model }}
+      tools: ${{ steps.route.outputs.tools }}
+      automate_model: ${{ steps.route.outputs.automate_model }}
+      automate_turns: ${{ steps.route.outputs.automate_turns }}
+      automate_tools: ${{ steps.route.outputs.automate_tools }}
+      container: ${{ steps.setup.outputs.container }}
+      node: ${{ steps.setup.outputs.node }}
+      pnpm: ${{ steps.setup.outputs.pnpm }}
+      env: ${{ steps.setup.outputs.env }}
+      marketplaces: ${{ steps.setup.outputs.marketplaces }}
+      plugins: ${{ steps.setup.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: peppeli.config.json
+          sparse-checkout-cone-mode: false
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      - name: Read the config
+        id: setup
+        run: |
+          set -euo pipefail
+          export PEPPELI_CONFIG=$GITHUB_WORKSPACE/repo/peppeli.config.json
+          echo "PEPPELI_CONFIG=$PEPPELI_CONFIG" >> "$GITHUB_ENV"
+          p() { node peppeli/bin/peppeli.mjs "$@"; }
+          p config check
+          {
+            echo "container=$(p config container)"
+            echo "node=$(p config setup.node)"
+            echo "pnpm=$(p config setup.pnpm)"
+            echo "env=$(p config env | tr -d '\n')"
+            # claude-code-action takes newline-separated lists.
+            echo 'marketplaces<<EOF'
+            p config plugins.marketplaces
+            echo 'EOF'
+            echo 'plugins<<EOF'
+            p config plugins.enabled
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Route event to a role
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          ISSUE: ${{ github.event.issue.number }}
+          IS_PR_COMMENT: ${{ github.event.issue.pull_request != null }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          BODY: ${{ github.event.comment.body || github.event.review.body }}
+          REVIEW_STATE: ${{ github.event.review.state }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          DISPATCH_ISSUE: ${{ github.event.inputs.issue }}
+          DISPATCH_AUDIT: ${{ github.event.inputs.audit }}
+        run: |
+          set -euo pipefail
+          skill='' ; target='' ; queued=''
+
+          issue_has_label() {
+            local number=$1 label=$2
+            gh issue view "$number" --json labels --jq '.labels[].name' | grep -qx "$label"
+          }
+          issue_from_ref() {
+            local ref=$1
+            printf '%s' "$ref" | sed -nE 's/^issue-([0-9]+)-.*/\1/p'
+          }
+          issue_is_open() {
+            [[ "$(gh issue view "$1" --json state --jq .state)" == OPEN ]]
+          }
+
+          case "$EVENT" in
+            issues)
+              [ "$ACTION" = labeled ] || LABEL=''
+              case "$LABEL" in
+                status:idea)         skill=plan;     target=$ISSUE ;;
+                status:needs-tests)  skill='test';     target=$ISSUE ;;
+                status:needs-dev)    skill=develop;  target=$ISSUE ;;
+                status:needs-review) skill=reviewer; target=$ISSUE ;;
+                type:bug)
+                  # A human labelling a bug that has no status yet starts the planner. Agents
+                  # file follow-up bugs too; those must wait for a human, so bots don't count.
+                  has_status=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))] | length')
+                  if [[ "$SENDER_TYPE" != Bot && "$has_status" == 0 ]]; then
+                    # status:idea is what routes the human's answers back to the planner.
+                    gh issue edit "$ISSUE" --add-label status:idea > /dev/null
+                    skill=plan; target=$ISSUE
+                  fi ;;
+                *)                   ;;  # other labels start nothing
+              esac ;;
+            issue_comment|pull_request_review|pull_request_review_comment)
+              # Only humans start planning/triage; @claude mentions belong to a project's own workflow.
+              if [ "$SENDER_TYPE" = Bot ] || printf '%s' "$BODY" | grep -q '@claude'; then
+                :
+              elif [ "$EVENT" = issue_comment ] && [ "$IS_PR_COMMENT" = false ]; then
+                if issue_has_label "$ISSUE" status:idea; then skill=plan; target=$ISSUE; fi
+              elif [ "$REVIEW_STATE" = approved ] && [ -z "$BODY" ]; then
+                :  # a bare approval needs no agent; the human merges
+              else
+                ref=${HEAD_REF:-$(gh pr view "$PR" --json headRefName --jq .headRefName)}
+                n=$(issue_from_ref "$ref")
+                if [ -n "$n" ] && issue_has_label "$n" status:needs-human; then skill=triage; target=$n; fi
+              fi ;;
+            pull_request)
+              if [ "$MERGED" = true ] && [ -n "$(issue_from_ref "$HEAD_REF")" ]; then
+                skill=tech-lead; target="reconcile $PR"
+              fi ;;
+            schedule)
+              # The caller's only schedule is the weekly audit.
+              skill=tech-lead; target=audit ;;
+            workflow_dispatch)
+              if [ "$DISPATCH_AUDIT" = true ]; then skill=tech-lead; target=audit
+              elif [ -z "$DISPATCH_ISSUE" ]; then :
+              elif issue_has_label "$DISPATCH_ISSUE" status:needs-tests; then skill='test'; target=$DISPATCH_ISSUE
+              elif issue_has_label "$DISPATCH_ISSUE" status:needs-dev; then skill=develop; target=$DISPATCH_ISSUE
+              elif issue_has_label "$DISPATCH_ISSUE" status:needs-review; then skill=reviewer; target=$DISPATCH_ISSUE
+              elif issue_has_label "$DISPATCH_ISSUE" status:idea; then skill=plan; target=$DISPATCH_ISSUE; fi ;;
+            *) ;;
+          esac
+
+          # A label can still arrive after the human merged the PR and the issue closed
+          # mid-loop; a stage started then only stops again. Reconcile is the one stage
+          # that runs for a closed issue.
+          if [[ "$skill" =~ ^(plan|test|develop|reviewer|triage)$ ]] && ! issue_is_open "$target"; then
+            echo "Issue #$target is closed; /$skill not started."
+            skill=''; target=''
+          fi
+
+          # WIP limit: a new issue only enters the pipeline while a slot is free
+          # (`wipLimit` in the config).
+          if [ "$skill" = test ] && peppeli/scripts/pipeline-wip.sh full "$target"; then
+            queued=$target; skill=''; target=''
+          fi
+
+          # Model, turn cap and tools per role (lib/roles.mjs; the config may override).
+          if [ "$target" = audit ]; then
+            node peppeli/bin/peppeli.mjs role "$skill" audit >> "$GITHUB_OUTPUT"
+            node peppeli/bin/peppeli.mjs role automate | sed 's/^/automate_/' >> "$GITHUB_OUTPUT"
+          elif [ -n "$skill" ]; then
+            node peppeli/bin/peppeli.mjs role "$skill" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "Route: event=$EVENT action=$ACTION label=$LABEL → skill='${skill:-none}' target='$target'"
+          {
+            echo "skill=$skill"
+            echo "target=$target"
+            echo "issue=$(printf '%s' "$target" | grep -Eo '^[0-9]+' || true)"
+            echo "queued=$queued"
+          } >> "$GITHUB_OUTPUT"
+
+  agent:
+    needs: route
+    if: needs.route.outputs.skill != ''
+    outputs:
+      cost_row: ${{ steps.cost.outputs.row }}
+      cost_row_automate: ${{ steps.cost_automate.outputs.row }}
+    # One agent per issue at a time. Only real stage runs join this queue, so
+    # comments and other no-op events can't displace a pending stage
+    # (GitHub keeps one pending run per group and cancels older ones).
+    concurrency:
+      group: agent-${{ needs.route.outputs.issue || needs.route.outputs.target }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60 # audit (up to 100 turns) plus /automate
+    # The project's image (`container`), e.g. the one its CI renders screenshots in;
+    # empty runs on the plain runner.
+    container: ${{ needs.route.outputs.container }}
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      id-token: write
+      actions: write # the hand-off check re-dispatches a stage once
+    env: ${{ fromJSON(needs.route.outputs.env) }}
+    steps:
+      # A container image may lack unzip (claude-code-action's Bun setup needs it)
+      # and the GitHub CLI (every skill uses gh), so install what is missing.
+      - name: Install gh and unzip
+        run: |
+          if command -v gh >/dev/null && command -v unzip >/dev/null; then exit 0; fi
+          apt-get update -qq
+          apt-get install -y -qq curl gpg unzip >/dev/null
+          curl --proto '=https' --tlsv1.2 -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq
+          apt-get install -y -qq gh >/dev/null
+          gh --version
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          # Agents push as claude[bot] through claude-code-action's credential helper.
+          # checkout v5+ persists GITHUB_TOKEN (read-only here) in a way that takes
+          # precedence, so pushes failed with 403.
+          persist-credentials: false
+
+      # Moved out of the workspace below: the agent switches branches, and an issue
+      # branch must not be able to replace the scripts or the config this job trusts.
+      - name: Checkout peppeli
+        uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: .peppeli-checkout
+          persist-credentials: false
+
+      - name: Move peppeli and the config out of the workspace
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mv .peppeli-checkout "$RUNNER_TEMP/peppeli"
+          if [[ -f peppeli.config.json ]]; then cp peppeli.config.json "$RUNNER_TEMP/peppeli.config.json"; fi
+          {
+            echo "PEPPELI=$RUNNER_TEMP/peppeli"
+            echo "PEPPELI_ROOT=$RUNNER_TEMP/peppeli"
+            echo "PEPPELI_CONFIG=$RUNNER_TEMP/peppeli.config.json"
+            echo "GH_REPO=$GITHUB_REPOSITORY"
+          } >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: needs.route.outputs.pnpm != ''
+        with:
+          version: ${{ needs.route.outputs.pnpm }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ needs.route.outputs.node }}
+          cache: ${{ needs.route.outputs.pnpm != '' && 'pnpm' || '' }}
+
+      # The project's own setup (`setup.commands`): install, code generation.
+      - name: Set up the project
+        run: |
+          set -euo pipefail
+          while IFS= read -r command; do
+            [[ -n $command ]] || continue
+            echo "::group::$command"
+            bash -c "$command"
+            echo '::endgroup::'
+          done < <(node "$PEPPELI/bin/peppeli.mjs" config setup.commands)
+
+      # For the hand-off check below: only comments after this moment count.
+      - run: echo "AGENT_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      # Facts for the audit (costs, CI re-runs, stuck issues), gathered without AI.
+      - name: Gather audit inputs
+        if: needs.route.outputs.target == 'audit'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$PEPPELI/scripts/audit-inputs.sh"'
+
+      - name: Run /peppeli:${{ needs.route.outputs.skill }} ${{ needs.route.outputs.target }}
+        id: claude
+        uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Agents hand off by setting labels as claude[bot]; let those events run the next role.
+          # github-actions[bot] is a dispatch by pipeline.yml or the hand-off check:
+          # only this repo's workflows can act as it, and `route` still decides what runs.
+          allowed_bots: 'claude[bot],github-actions[bot]'
+          # Claude's own report on the run's summary page, to see why a run stopped
+          # (no tool output; show_full_output stays off because logs may be public).
+          display_report: 'true'
+          # The project's plugins (`plugins` in the config); peppeli's own is loaded below.
+          plugin_marketplaces: ${{ needs.route.outputs.marketplaces }}
+          plugins: ${{ needs.route.outputs.plugins }}
+          additional_permissions: |
+            actions: read
+          prompt: /peppeli:${{ needs.route.outputs.skill }} ${{ needs.route.outputs.target }}
+          claude_args: |
+            --plugin-dir ${{ runner.temp }}/peppeli/plugin
+            --model ${{ needs.route.outputs.model }}
+            --max-turns ${{ needs.route.outputs.turns }}
+            --allowedTools "${{ needs.route.outputs.tools }}"
+
+      # Bookkeeping: one costs.csv row per run, also when the agent failed.
+      - name: Record cost
+        id: cost
+        if: always() && steps.claude.outcome != 'skipped'
+        continue-on-error: true # bookkeeping must never fail or block a stage
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+          SKILL: ${{ needs.route.outputs.skill }}
+          TARGET: ${{ needs.route.outputs.target }}
+          CONCLUSION: ${{ steps.claude.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: echo "row=$(node "$PEPPELI/scripts/costs.mjs" row "$EXECUTION_FILE")" >> "$GITHUB_OUTPUT"
+
+      - name: Digest of the run
+        if: always() && steps.claude.outcome != 'skipped'
+        continue-on-error: true # never fail the job
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          SKILL: ${{ needs.route.outputs.skill }}
+          TARGET: ${{ needs.route.outputs.target }}
+          CONCLUSION: ${{ steps.claude.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-digest"
+          node "$PEPPELI/scripts/costs.mjs" digest "$EXECUTION_FILE" > "$RUNNER_TEMP/agent-digest/${SKILL}.json"
+
+      # The weekly automater: finds repeated actions in last week's digests and files issues.
+      - name: Run /peppeli:automate
+        id: automate
+        if: ${{ !cancelled() && needs.route.outputs.target == 'audit' && steps.claude.outcome != 'skipped' }}
+        continue-on-error: true # the audit's own result decides the job
+        uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          allowed_bots: 'claude[bot],github-actions[bot]'
+          additional_permissions: |
+            actions: read
+          prompt: /peppeli:automate
+          claude_args: |
+            --plugin-dir ${{ runner.temp }}/peppeli/plugin
+            --model ${{ needs.route.outputs.automate_model }}
+            --max-turns ${{ needs.route.outputs.automate_turns }}
+            --allowedTools "${{ needs.route.outputs.automate_tools }}"
+
+      - name: Record cost (automate)
+        id: cost_automate
+        if: always() && steps.automate.outcome != 'skipped' && steps.automate.outcome != ''
+        continue-on-error: true
+        env:
+          EXECUTION_FILE: ${{ steps.automate.outputs.execution_file }}
+          ISSUE: ''
+          SKILL: automate
+          TARGET: audit
+          CONCLUSION: ${{ steps.automate.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "row=$(node "$PEPPELI/scripts/costs.mjs" row "$EXECUTION_FILE")" >> "$GITHUB_OUTPUT"
+          node "$PEPPELI/scripts/costs.mjs" digest "$EXECUTION_FILE" > "$RUNNER_TEMP/agent-digest/automate.json" || true
+
+      - name: Upload digests
+        if: always() && steps.claude.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: agent-digest
+          path: ${{ runner.temp }}/agent-digest
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # Every role ends with an issue comment (plugin/protocol.md). A run that
+      # "succeeds" without one handed nothing off. The first time, run the same stage
+      # again; a second silent stop blocks the issue, listing what was denied.
+      - name: Check the hand-off
+        if: always() && steps.claude.outcome == 'success' && needs.route.outputs.issue != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+          SKILL: ${{ needs.route.outputs.skill }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+        run: |
+          set -euo pipefail
+          marker="### Pipeline: \`/$SKILL\` ended without handing off"
+          # One line per comment: author, then 1 if it is this stage's silent-stop marker.
+          gh api --paginate "repos/$GH_REPO/issues/$ISSUE/comments?per_page=100" \
+            --jq '.[] | [.user.login, .created_at, (if (.body | startswith("'"$marker"'")) then 1 else 0 end)] | @tsv' \
+            > "$RUNNER_TEMP/comments.tsv"
+          posted=$(awk -F'\t' -v since="$AGENT_STARTED" '$1 == "claude[bot]" && $2 >= since' "$RUNNER_TEMP/comments.tsv" | wc -l)
+          if [[ "$posted" -gt 0 ]]; then echo "Hand-off comment found"; exit 0; fi
+          # Silent stops of this stage since the issue last entered it (its status label
+          # was added). A restart by a human, or a new hand-off, starts the count again.
+          stage=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))][0] // ""')
+          entered=$(gh api --paginate "repos/$GH_REPO/issues/$ISSUE/timeline?per_page=100" \
+            --jq '.[] | select(.event == "labeled" and .label.name == "'"$stage"'") | .created_at' | tail -n1)
+          earlier=$(awk -F'\t' -v since="${entered:-0}" '$1 == "github-actions[bot]" && $3 == 1 && $2 >= since' "$RUNNER_TEMP/comments.tsv" | wc -l)
+          denied=$(node "$PEPPELI/scripts/costs.mjs" denials "$EXECUTION_FILE")
+          last=$(node "$PEPPELI/scripts/costs.mjs" final "$EXECUTION_FILE")
+          {
+            printf '%s\n\n' "$marker"
+            printf 'The run finished without an issue comment or label change: %s\n\n' "$RUN_URL"
+            if [[ -n "$denied" ]]; then
+              printf 'Tool calls the run was not allowed to make:\n\n%s\n\n' "$denied"
+            else
+              printf 'No tool calls were denied; see the run summary for Claude'"'"'s report.\n\n'
+            fi
+            if [[ -n "$last" ]]; then
+              printf 'What the agent said last:\n\n%s\n\n' "$(printf '%s\n' "$last" | sed -e 's/@claude/claude/g' -e 's/^/> /')"
+            fi
+            if [[ "$earlier" -eq 0 ]]; then
+              printf 'Retrying `/%s` once.\n' "$SKILL"
+            else
+              printf 'It stopped silently twice, so the issue is **blocked**. A human needs to decide: allow the tool, do that step by hand (e.g. files under `.claude/` or `.github/workflows/`), or change the ticket. Then move the label back.\n'
+            fi
+          } > "$RUNNER_TEMP/handoff.md"
+          if [[ "$earlier" -eq 0 ]]; then
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/handoff.md"
+            gh workflow run "$(node "$PEPPELI/bin/peppeli.mjs" config workflows.agents)" --ref "$BRANCH" -f issue="$ISSUE"
+            exit 0
+          fi
+          for label in status:idea status:needs-tests status:needs-dev status:needs-review status:needs-human; do
+            gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
+          done
+          gh issue edit "$ISSUE" --add-label status:blocked
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/handoff.md"
+
+  # Appends the row to costs.csv on the unprotected `bookkeeping` branch (pushes
+  # to the default branch need a PR; the weekly audit copies the file there) and
+  # keeps one "Cost so far" comment on the issue up to date.
+  bookkeep:
+    needs: [route, agent]
+    if: always() && needs.agent.outputs.cost_row != ''
+    concurrency:
+      group: agent-bookkeeping
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Root files only (cone mode with no folders): enough to see whether the repo
+      # deploys on Vercel.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .peppeli-none
+          path: main
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      - name: Append to costs.csv
+        env:
+          ROW: ${{ needs.agent.outputs.cost_row }}
+          ROW_AUTOMATE: ${{ needs.agent.outputs.cost_row_automate }}
+        run: |
+          set -euo pipefail
+          costs="node $GITHUB_WORKSPACE/peppeli/scripts/costs.mjs"
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          cd main
+          vercel=$([[ -f vercel.json ]] && echo yes || true)
+          if git fetch -q origin bookkeeping; then
+            git switch -q -c bookkeeping FETCH_HEAD
+          else
+            git switch -q --orphan bookkeeping
+            $costs header > costs.csv
+            if [[ -n $vercel ]]; then
+              echo '{ "git": { "deploymentEnabled": false } }' > vercel.json  # no Vercel deploys of this branch
+              git add vercel.json
+            fi
+          fi
+          # Runs are serialised by the concurrency group; retry only for a manual push.
+          for attempt in 1 2 3; do
+            printf '%s\n' "$ROW" >> costs.csv
+            if [[ -n "$ROW_AUTOMATE" ]]; then printf '%s\n' "$ROW_AUTOMATE" >> costs.csv; fi
+            git add costs.csv
+            git commit -qm "Bookkeeping: $(printf '%s' "$ROW" | cut -d, -f2-4)"
+            if git push -q origin HEAD:bookkeeping; then exit 0; fi
+            echo "Push attempt $attempt failed; retrying on top of the remote branch"
+            git fetch -q origin bookkeeping
+            git reset -q --hard FETCH_HEAD
+          done
+          exit 1
+
+      - name: Append to trust.csv
+        continue-on-error: true # measuring trust must never fail or block a stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKILL: ${{ needs.route.outputs.skill }}
+          TARGET: ${{ needs.route.outputs.target }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          trust="node $GITHUB_WORKSPACE/peppeli/scripts/trust.mjs"
+          ROW=''
+          if [[ "$SKILL" == plan && -n "$ISSUE" ]]; then
+            ROW=$($trust plan "$ISSUE")
+          elif [[ "$TARGET" == "reconcile "* ]]; then
+            ROW=$($trust pr "${TARGET#reconcile }")
+          fi
+          if [[ -z "$ROW" ]]; then exit 0; fi
+          cd main  # the previous step left the bookkeeping branch checked out
+          git fetch -q origin bookkeeping
+          git reset -q --hard FETCH_HEAD
+          for attempt in 1 2 3; do
+            if [[ ! -f trust.csv ]]; then $trust header > trust.csv; fi
+            printf '%s\n' "$ROW" >> trust.csv
+            git add trust.csv
+            git commit -qm "Trust: $(printf '%s' "$ROW" | cut -d, -f2-4)"
+            if git push -q origin HEAD:bookkeeping; then exit 0; fi
+            echo "Push attempt $attempt failed; retrying on top of the remote branch"
+            git fetch -q origin bookkeeping
+            git reset -q --hard FETCH_HEAD
+          done
+          exit 1
+
+      - name: Update the Cost so far comment
+        if: needs.route.outputs.issue != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+        run: |
+          set -euo pipefail
+          node peppeli/scripts/costs.mjs summary main/costs.csv "$ISSUE" > summary.md
+          id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- cost-so-far -->"))) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -F body=@summary.md > /dev/null
+          else
+            gh issue comment "$ISSUE" --body-file summary.md
+          fi
+
+  queue:
+    needs: route
+    if: needs.route.outputs.queued != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Mark the issue as queued
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.route.outputs.queued }}
+        run: |
+          gh issue edit "$ISSUE" --add-label queued
+          printf '### Pipeline: queued (WIP limit)\n\nThe pipeline is full. `/test` starts automatically when an issue in progress is merged, closed or blocked.\n' > "$RUNNER_TEMP/queued.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/queued.md"
+
+  # Runs on the plain runner (gh is preinstalled) so it works even if the
+  # container or the agent setup fails.
+  block:
+    needs: [route, agent]
+    if: failure() && needs.route.outputs.issue != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Block the issue on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SKILL: ${{ needs.route.outputs.skill }}
+        run: |
+          for label in status:idea status:needs-tests status:needs-dev status:needs-review status:needs-human; do
+            gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
+          done
+          gh issue edit "$ISSUE" --add-label status:blocked
+          printf '### Pipeline: `/%s` failed\n\nThe agent run failed or hit its turn/time limit: %s\n\nA human needs to check the run, fix the cause, and put the issue back on the right `status:*` label.\n' "$SKILL" "$RUN_URL" > "$RUNNER_TEMP/blocked.md"
+          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md"

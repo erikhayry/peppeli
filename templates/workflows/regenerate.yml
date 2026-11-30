@@ -1,0 +1,28 @@
+# Renders a pipeline PR's generated files (e.g. screenshot baselines) again after
+# the pipeline merged the default branch into it: https://github.com/erikhayry/peppeli
+# Written by `peppeli init`; started by the Pipeline workflow. Needs
+# `merge.regenerate` in peppeli.config.json.
+name: Regenerate
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: The PR branch (issue-<n>-…) to render generated files for
+        type: string
+        required: true
+
+concurrency:
+  group: regenerate-${{ inputs.branch }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  regenerate:
+    uses: erikhayry/peppeli/.github/workflows/regenerate.yml@{{REF}}
+    with:
+      branch: ${{ inputs.branch }}
+      ref: {{REF}}

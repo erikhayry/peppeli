@@ -1,0 +1,9 @@
+{
+	"merge": {
+		"json": ["messages/*.json"],
+		"union": ["docs/requirements.md"],
+		"regenerate": { "paths": ["*/__screenshots__/*.png"], "command": "pnpm exec playwright test screenshots --update-snapshots=changed" }
+	},
+	"commands": { "updateSnapshots": "pnpm screenshots:update" },
+	"sonar": { "project": "owner_repo" }
+}
