@@ -34,6 +34,8 @@ jobs:
       - name: Actionlint
         env:
           ACTIONLINT_VERSION: 1.7.7
+          # Warnings and errors; info notes flag intended `…` inside single quotes.
+          SHELLCHECK_OPTS: --severity=warning
         run: |
           set -euo pipefail
           curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | tar -xz actionlint

@@ -127,7 +127,7 @@ jobs:
               [ "$ACTION" = labeled ] || LABEL=''
               case "$LABEL" in
                 status:idea)         skill=plan;     target=$ISSUE ;;
-                status:needs-tests)  skill=test;     target=$ISSUE ;;
+                status:needs-tests)  skill='test';     target=$ISSUE ;;
                 status:needs-dev)    skill=develop;  target=$ISSUE ;;
                 status:needs-review) skill=reviewer; target=$ISSUE ;;
                 type:bug)
@@ -164,7 +164,7 @@ jobs:
             workflow_dispatch)
               if [ "$DISPATCH_AUDIT" = true ]; then skill=tech-lead; target=audit
               elif [ -z "$DISPATCH_ISSUE" ]; then :
-              elif issue_has_label "$DISPATCH_ISSUE" status:needs-tests; then skill=test; target=$DISPATCH_ISSUE
+              elif issue_has_label "$DISPATCH_ISSUE" status:needs-tests; then skill='test'; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:needs-dev; then skill=develop; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:needs-review; then skill=reviewer; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:idea; then skill=plan; target=$DISPATCH_ISSUE; fi ;;
