@@ -54,6 +54,7 @@ function guessConfig() {
 	const scripts = pkg.scripts ?? {};
 	const pnpm = existsSync(join(root, 'pnpm-lock.yaml'));
 	const run = (name) => (pnpm ? `pnpm run ${name}` : `npm run ${name}`);
+	const peppeli = pnpm ? 'pnpm exec peppeli' : 'npx peppeli';
 	const pnpmVersion = /^pnpm@([\d.]+)/.exec(pkg.packageManager ?? '')?.[1] ?? (pnpm ? '10' : '');
 	const checks = ['check', 'typecheck', 'lint'].filter((name) => scripts[name]).map(run);
 	const config = {
@@ -61,7 +62,7 @@ function guessConfig() {
 		defaultBranch: 'main',
 		ci: { workflow: 'ci.yml', name: 'CI', check: 'test' },
 		commands: {
-			checks: [...checks, 'npx peppeli check-requirements', 'npx peppeli changelog check'],
+			checks: [...checks, `${peppeli} check-requirements`, `${peppeli} changelog check`],
 			test: scripts.test ? run('test') : '',
 			testOne: '',
 		},
@@ -119,14 +120,16 @@ if (!gitignore.split('\n').some((line) => line.trim().replace(/^\/|\/$/g, '') ==
 	log.push('kept     .gitignore (has .agent-tmp/)');
 }
 
+// `npx` fails in a project that requires pnpm (devEngines), so name the right runner.
+const peppeli = existsSync(join(root, 'pnpm-lock.yaml')) ? 'pnpm exec peppeli' : 'npx peppeli';
 console.log(log.join('\n'));
 console.log(`
 ${dryRun ? 'Dry run: nothing was written.\n\n' : ''}Left to do by hand (docs/setup.md in peppeli has the details):
 
 1. Edit ${CONFIG_FILE}: the commands, setup and CI names are guesses.
-2. Create the labels: npx peppeli sync-labels
+2. Create the labels: ${peppeli} sync-labels
 3. Install the Claude GitHub App on the repository, and add the
    CLAUDE_CODE_OAUTH_TOKEN secret (claude setup-token).
-4. Add a step to CI that runs: npx peppeli check-agent-commits <base>...HEAD
+4. Add a step to CI that runs: ${peppeli} check-agent-commits <base>...HEAD
 5. Settings → Actions → General: allow GitHub Actions to create and approve
    pull requests.`);

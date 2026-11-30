@@ -40,6 +40,7 @@ try {
 	expect(validate(config).length === 0, `config invalid: ${validate(config).join('; ')}`);
 	expect(config.setup.pnpm === '12.6.0', `pnpm version: ${config.setup.pnpm}`);
 	expect(config.commands.checks[0] === 'pnpm run lint', `checks: ${config.commands.checks}`);
+	expect(config.commands.checks.includes('pnpm exec peppeli check-requirements'), `checks: ${config.commands.checks}`);
 	expect(config.commands.test === 'pnpm run test', `test: ${config.commands.test}`);
 
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));

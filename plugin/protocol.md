@@ -7,6 +7,10 @@ Shared rules for peppeli's role skills (`/peppeli:plan`, `/peppeli:test`,
 
 ## The project
 
+`peppeli <command>` below means the CLI run through the project's package
+manager: `pnpm exec peppeli <command>` in a pnpm project (`pnpm-lock.yaml`),
+`npx peppeli <command>` otherwise. `npx` fails in a project that requires pnpm.
+
 Each project tells the pipeline about itself in two places. Read both before you
 act:
 
@@ -15,7 +19,7 @@ act:
   `commands.updateSnapshots`), the requirements ledger (`requirements.ledger`,
   default `docs/requirements.md`), the changelog directory (`changelog.dir`, default
   `changelog`) and the rules directory (`rules`, default `docs/rules`). A key
-  that is missing has its default; `npx peppeli config` prints the whole config with
+  that is missing has its default; `peppeli config` prints the whole config with
   defaults filled in. Either feature may be turned off (`"requirements": false`,
   `"changelog": false`); then skip every step about it.
 - **The rules directory** (`docs/rules/` by default): the project's conventions.
@@ -151,9 +155,9 @@ A shell doesn't change what a role may do. For every role:
 
 Before pushing, run each command in `commands.checks`, then `commands.test`, each
 as its own command. Report results honestly in your comment: what ran, what
-passed, what didn't. When the ledger is on, `npx peppeli check-requirements` is
+passed, what didn't. When the ledger is on, `peppeli check-requirements` is
 one of them if the project hasn't listed it already; when the changelog is on, so
-is `npx peppeli changelog check`.
+is `peppeli changelog check`.
 
 ## Models
 
@@ -189,7 +193,7 @@ clear of built-in names too.
 Agents never change `.github/`, `.claude/` (skills, subagents, settings) or
 `peppeli.config.json`. The agents' GitHub App has no `workflows` permission, and
 CI fails a PR in which a commit by `claude[bot]` touches them
-(`npx peppeli check-agent-commits`). Keep it that way, so agents can't change their
+(`peppeli check-agent-commits`). Keep it that way, so agents can't change their
 own permissions, models, turn caps, instructions, commands or CI gates. Changes to
 peppeli itself (these skills, the scripts) are made in the peppeli repository by
 a human.
@@ -244,7 +248,7 @@ When the ledger is on (`requirements` in the config):
   `- Statement: …`, `- Why: …` and `- Proven by: tagged tests` (or
   `- Proven by: gap (#issue)` for a known gap).
 - Tests prove a requirement by carrying its id as a tag (`@REQ-98-1`) in the test
-  title or tag list. `npx peppeli check-requirements` fails on unknown, duplicate or
+  title or tag list. `peppeli check-requirements` fails on unknown, duplicate or
   malformed ids, untested active requirements, stale gaps and tagged skipped tests.
 - The **planner** proposes new requirements in the ticket (`REQ-NEW: …`).
 - The **tester** adds them to the ledger as `REQ-<issue>-<n>` and tags the
