@@ -1,0 +1,12 @@
+{
+	"name": "peppeli",
+	"owner": { "name": "erikhayry" },
+	"metadata": { "description": "Agent-driven development with GitHub issues and labels" },
+	"plugins": [
+		{
+			"name": "peppeli",
+			"source": "./plugin",
+			"description": "Role skills (plan, test, develop, reviewer, triage, tech-lead, automate) and the pipeline-expert subagent for peppeli's label-driven pipeline"
+		}
+	]
+}

@@ -1,0 +1,28 @@
+{
+	"name": "peppeli",
+	"version": "1.0.0",
+	"description": "Agent-driven development with GitHub issues and labels: the CLI and scripts of peppeli's pipeline",
+	"type": "module",
+	"bin": {
+		"peppeli": "bin/peppeli.mjs"
+	},
+	"files": [
+		"bin",
+		"lib",
+		"scripts",
+		"plugin",
+		"templates",
+		"peppeli.schema.json"
+	],
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"test": "bash scripts/check-pipeline-scripts.sh",
+		"schema": "node scripts/schema.mjs"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/erikhayry/peppeli.git"
+	}
+}

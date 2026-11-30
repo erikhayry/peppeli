@@ -1,0 +1,43 @@
+# peppeli.config.json
+
+Every key is optional; `npx peppeli config` prints the config with the defaults
+filled in, and `npx peppeli config check` validates it. `peppeli.schema.json` gives
+editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
+
+| Key                         | Default                 | What it is                                                                  |
+| --------------------------- | ----------------------- | --------------------------------------------------------------------------- |
+| `defaultBranch`             | `main`                  | The branch PRs target                                                       |
+| `ci.workflow`               | `ci.yml`                | Your CI workflow file; the pipeline dispatches and lists its runs           |
+| `ci.name`                   | `CI`                    | Its `name:`; `peppeli init` puts it in the Pipeline trigger                 |
+| `ci.check`                  | `test`                  | The required check (job name) whose failure sends a PR back                 |
+| `workflows.agents`          | `agents.yml`            | The caller of the agents workflow                                           |
+| `workflows.regenerate`      | `regenerate.yml`        | The caller of the regenerate workflow                                       |
+| `wipLimit`                  | `5`                     | Issues in progress at once; more wait with the `queued` label               |
+| `rules`                     | `docs/rules`            | The project's rules; every role reads them, and `pipeline.md` per role      |
+| `requirements`              | see below               | The requirements ledger, or `false`                                         |
+| `requirements.ledger`       | `docs/requirements.md`  |                                                                             |
+| `requirements.testDirs`     | `["src"]`               | Where tests carrying `@REQ-…` tags are                                      |
+| `requirements.testSuffixes` | `[".e2e.ts"]`           | Which files there are tests                                                 |
+| `requirements.lastLegacyId` | `0`                     | Sequential ids allowed up to REQ-<n>; newer ones are REQ-<issue>-<n>        |
+| `changelog`                 | `{ "dir": "changelog" }`| One entry per issue in `<dir>/<issue>.<type>.md`, or `false`                |
+| `commands.checks`           | `[]`                    | Run before every push and in review, each as its own command                |
+| `commands.test`             | `""`                    | The full test suite                                                         |
+| `commands.testOne`          | `""`                    | Runs tests whose title matches (the title is appended)                      |
+| `commands.listTests`        | `""`                    | Lists tests carrying a tag (tech lead's audit; the tag is appended)         |
+| `commands.updateSnapshots`  | `""`                    | Renders snapshot baselines for the current branch                           |
+| `setup.node`                | `24`                    | Node version for agent jobs                                                 |
+| `setup.pnpm`                | `""`                    | pnpm version, if the project uses pnpm                                      |
+| `setup.commands`            | `[]`                    | Shell commands that prepare a checkout (install, code generation)           |
+| `container`                 | `""`                    | Image for agent and regenerate jobs (e.g. your CI's, for screenshots)       |
+| `env`                       | `{}`                    | Extra environment for agent jobs                                            |
+| `plugins.marketplaces`      | `[]`                    | Claude Code plugin marketplaces (git URLs) for agent runs                   |
+| `plugins.enabled`           | `[]`                    | Plugins to enable from them, `name@marketplace`                             |
+| `tools`                     | `[]`                    | Extra tools for `/test`, `/develop` and `/reviewer` (e.g. MCP tools)        |
+| `roles.<role>.model`        | see `lib/roles.mjs`     | Model per role; roles: plan, test, develop, reviewer, triage, tech-lead, audit, automate |
+| `roles.<role>.turns`        | see `lib/roles.mjs`     | Turn cap per role                                                           |
+| `merge.json`                | `[]`                    | Flat JSON maps merged per key when the pipeline merges the default branch   |
+| `merge.union`               | `[]`                    | Files where both sides' lines are kept (e.g. the ledger)                    |
+| `merge.regenerate.paths`    | `[]`                    | Generated files (globs, `*` matches `/`) that take the default branch's version |
+| `merge.regenerate.command`  | `""`                    | Renders them again on the PR branch (the regenerate workflow)               |
+| `sonar.project`             | `""`                    | SonarCloud project key; a failed quality gate sends the PR back             |
+| `lightPaths`                | docs, changelog, `.claude/` | A regex; a change touching only these is `light` for `peppeli ci-scope`  |

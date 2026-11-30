@@ -1,0 +1,30 @@
+{
+  "skill": "develop",
+  "target": "84",
+  "conclusion": "success",
+  "run_url": "https://github.com/owner/repo/actions/runs/1001",
+  "model": "claude-sonnet-5-5",
+  "turns": 4,
+  "cost_usd": 0.1234,
+  "permission_denials_count": 1,
+  "permission_denials": {
+    "gh issue": 1
+  },
+  "tool_calls": {
+    "Bash": 5,
+    "Edit": 1,
+    "Grep": 1,
+    "Read": 2
+  },
+  "bash_prefixes": {
+    "echo": 1,
+    "gh issue": 2,
+    "pnpm run": 2
+  },
+  "files_read_more_than_once": {
+    "src/lib/x.ts": 2
+  },
+  "failed_bash": {
+    "pnpm run": 1
+  }
+}

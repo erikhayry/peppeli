@@ -1,0 +1,7 @@
+{
+	"name": "peppeli",
+	"version": "1.0.0",
+	"description": "Role skills and the pipeline-expert subagent for peppeli's label-driven agent pipeline",
+	"author": { "name": "erikhayry" },
+	"repository": "https://github.com/erikhayry/peppeli"
+}

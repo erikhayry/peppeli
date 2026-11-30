@@ -1,0 +1,182 @@
+# Upkeep of the agent pipeline with no AI: everything here is a script that reads
+# state and moves it on. agents.yml runs the roles; this workflow keeps their PRs
+# mergeable and the default branch green (docs/upkeep.md). A project calls it from
+# its own .github/workflows/pipeline.yml, which holds the triggers.
+name: Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The peppeli ref whose scripts to use; keep it equal to the ref in `uses:`
+        type: string
+        default: v1
+
+defaults:
+  run:
+    shell: bash
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+
+jobs:
+  # Every open pipeline PR whose issue waits for the human (status:needs-human).
+  # Each script scans them all, so a run that is skipped or replaced loses nothing.
+  prs:
+    if: github.event_name != 'issues'
+    concurrency:
+      group: pipeline-prs
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # pushes the merge of the default branch to PR branches
+      issues: write
+      pull-requests: write
+      actions: write # dispatches CI, /develop and the regenerate workflow
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every branch and its history: the scripts merge main into PR branches.
+          fetch-depth: 0
+          path: repo
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      # The scripts switch branches in the clone, so the config is read once from the
+      # default branch and kept outside it.
+      - name: Take the config from the default branch
+        run: |
+          set -euo pipefail
+          if git -C repo show "origin/$BRANCH:peppeli.config.json" > "$RUNNER_TEMP/peppeli.config.json" 2>/dev/null; then :; else rm -f "$RUNNER_TEMP/peppeli.config.json"; fi
+          {
+            echo "PEPPELI_CONFIG=$RUNNER_TEMP/peppeli.config.json"
+            echo "PEPPELI=$GITHUB_WORKSPACE/peppeli"
+          } >> "$GITHUB_ENV"
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Merge the default branch into waiting PRs
+        id: sync
+        run: '"$PEPPELI/scripts/sync-branches.sh" "$GITHUB_WORKSPACE/repo"'
+
+      # A branch and main both changed a generated file (e.g. a screenshot baseline)
+      # and the script took main's version: the regenerate workflow renders the
+      # merged code again, then runs CI. A separate workflow, so no job here ever
+      # runs a PR branch's code.
+      - name: Render conflicting generated files again
+        env:
+          BRANCHES: ${{ steps.sync.outputs.regenerate }}
+        run: |
+          set -euo pipefail
+          workflow=$(node "$PEPPELI/bin/peppeli.mjs" config workflows.regenerate)
+          for branch in $(jq -r '.[].branch' <<< "${BRANCHES:-[]}"); do
+            gh workflow run "$workflow" --ref "$BRANCH" -f branch="$branch"
+            echo "Started $workflow for $branch"
+          done
+
+      - name: Send PRs with conflicts back to the developer
+        if: ${{ !cancelled() }}
+        working-directory: repo
+        env:
+          SKIP_PRS: ${{ steps.sync.outputs.handled }}
+        run: '"$PEPPELI/scripts/conflict-bounce.sh"'
+
+      - name: Send PRs with failed checks back to the developer
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}
+        run: '"$PEPPELI/scripts/checks-bounce.sh"'
+
+  # WIP limit: start the oldest queued issues when slots are free (`wipLimit`).
+  queue:
+    if: github.event_name != 'workflow_run'
+    concurrency:
+      group: pipeline-queue
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: write # dispatches /test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: peppeli.config.json
+          sparse-checkout-cone-mode: false
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      - name: Start queued issues while there is capacity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEPPELI_CONFIG: ${{ github.workspace }}/repo/peppeli.config.json
+        run: |
+          set -euo pipefail
+          free=$(peppeli/scripts/pipeline-wip.sh free)
+          if [[ "$free" -eq 0 ]]; then echo 'No free slot'; exit 0; fi
+          next=$(peppeli/scripts/pipeline-wip.sh next "$free")
+          if [[ -z "$next" ]]; then echo 'Nothing queued'; exit 0; fi
+          workflow=$(node peppeli/bin/peppeli.mjs config workflows.agents)
+          for issue in $next; do
+            gh issue edit "$issue" --remove-label queued
+            gh workflow run "$workflow" --ref "$BRANCH" -f issue="$issue"
+            echo "Started /test $issue"
+          done
+
+  # CI finished on the default branch: re-run a first failure, file an issue for a
+  # real one, close it when the branch is green again (scripts/main-health.sh).
+  main:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == (github.event.repository.default_branch || 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: write # re-runs CI, dispatches /plan
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: peppeli.config.json
+          sparse-checkout-cone-mode: false
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      - name: React to the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PEPPELI_CONFIG: ${{ github.workspace }}/repo/peppeli.config.json
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: peppeli/scripts/main-health.sh

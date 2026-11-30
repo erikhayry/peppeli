@@ -1,0 +1,35 @@
+# Upkeep of peppeli's agent pipeline, with no AI: https://github.com/erikhayry/peppeli
+# Written by `peppeli init`. The triggers live here; the jobs are in peppeli.
+name: Pipeline
+
+on:
+  # The default branch moved: merge it into the waiting PRs, and start queued issues.
+  push:
+    branches: [{{DEFAULT_BRANCH}}]
+  # A CI run finished: send a failed PR back to the developer, or react to a red
+  # default branch. The name is the `name:` of this repository's CI workflow.
+  workflow_run:
+    workflows: [{{CI_NAME}}]
+    types: [completed]
+  # An issue left the pipeline: a WIP slot may be free.
+  issues:
+    types: [closed]
+  # Catches what no event reports: a blocked issue freeing a slot, a SonarCloud
+  # result, and a mergeable state GitHub was still computing.
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+# The most any job in peppeli's pipeline workflow needs; each job asks for less.
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+  checks: read
+
+jobs:
+  pipeline:
+    uses: erikhayry/peppeli/.github/workflows/pipeline.yml@{{REF}}
+    with:
+      ref: {{REF}}

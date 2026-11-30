@@ -1,0 +1,44 @@
+# peppeli's own CI: the scripts' checks against fixtures, and lint for the shell
+# scripts and the workflows every project runs.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Script checks
+        run: bash scripts/check-pipeline-scripts.sh
+
+      - name: Shellcheck
+        run: shellcheck --severity=warning scripts/*.sh
+
+      - name: Actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.7
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" | tar -xz actionlint
+          # The templates hold placeholders, so lint what `peppeli init` writes from them.
+          rendered=$(mktemp -d)
+          git init --quiet "$rendered"
+          node bin/peppeli.mjs init --dir "$rendered" > /dev/null
+          ./actionlint -color .github/workflows/*.yml "$rendered"/.github/workflows/*.yml
