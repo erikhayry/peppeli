@@ -109,7 +109,8 @@ if (JSON.stringify(settings) !== before) {
 
 const gitignorePath = join(root, '.gitignore');
 const gitignore = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8') : '';
-if (!gitignore.split('\n').some((line) => line.trim().replace(/\/$/, '') === '.agent-tmp')) {
+// `.agent-tmp`, `.agent-tmp/` and `/.agent-tmp/` all ignore it.
+if (!gitignore.split('\n').some((line) => line.trim().replace(/^\/|\/$/g, '') === '.agent-tmp')) {
 	const separator = gitignore === '' || gitignore.endsWith('\n') ? '' : '\n';
 	write('.gitignore', `${gitignore}${separator}# Comment and PR bodies written by agents (peppeli)\n.agent-tmp/\n`, {
 		overwrite: true,
@@ -127,5 +128,5 @@ ${dryRun ? 'Dry run: nothing was written.\n\n' : ''}Left to do by hand (docs/set
 3. Install the Claude GitHub App on the repository, and add the
    CLAUDE_CODE_OAUTH_TOKEN secret (claude setup-token).
 4. Add a step to CI that runs: npx peppeli check-agent-commits <base>...HEAD
-5. Settings → Actions → General: allow GitHub Actions to create pull requests,
-   and require approval for workflows from outside collaborators only.`);
+5. Settings → Actions → General: allow GitHub Actions to create and approve
+   pull requests.`);

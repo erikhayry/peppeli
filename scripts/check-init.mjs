@@ -48,6 +48,8 @@ try {
 	expect(settings.extraKnownMarketplaces.peppeli.source.repo === 'erikhayry/peppeli', 'settings: marketplace missing');
 	expect(readFileSync(join(dir, '.gitignore'), 'utf8') === 'node_modules\n# Comment and PR bodies written by agents (peppeli)\n.agent-tmp/\n', '.gitignore not appended');
 
+	// An ignore rule written another way counts too.
+	writeFileSync(join(dir, '.gitignore'), 'node_modules\n/.agent-tmp/\n');
 	const second = execFileSync(process.execPath, [bin, 'init', '--ref', 'v9'], { cwd: dir, env, encoding: 'utf8' });
 	expect(!/^(created|updated)/m.test(second), `second run changed files:\n${second}`);
 } finally {
