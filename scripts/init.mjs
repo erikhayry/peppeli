@@ -5,7 +5,9 @@
 //   peppeli.config.json                 commands and setup, guessed from package.json
 //   .claude/settings.json               the peppeli plugin, for local runs
 //   docs/rules/pipeline.md              a place for project-specific role steps
+//   docs/requirements.md                an empty requirements ledger (it is on by default)
 //   .gitignore                          .agent-tmp/, where agents write comment bodies
+//                                       (and node_modules/ when init creates the file)
 //
 //   peppeli init [--ref v1] [--force] [--dry-run]
 //
@@ -93,6 +95,9 @@ for (const name of ['agents.yml', 'pipeline.yml', 'regenerate.yml']) {
 
 write(CONFIG_FILE, guessConfig());
 write(join(config?.rules ?? 'docs/rules', 'pipeline.md'), readFileSync(join(TEMPLATES, 'docs/pipeline.md'), 'utf8'));
+if (config?.requirements !== false) {
+	write(config?.requirements?.ledger ?? 'docs/requirements.md', readFileSync(join(TEMPLATES, 'docs/requirements.md'), 'utf8'));
+}
 
 // The plugin for local runs: Claude Code installs it from the peppeli repository.
 const settingsPath = '.claude/settings.json';
@@ -113,7 +118,9 @@ const gitignore = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf8'
 // `.agent-tmp`, `.agent-tmp/` and `/.agent-tmp/` all ignore it.
 if (!gitignore.split('\n').some((line) => line.trim().replace(/^\/|\/$/g, '') === '.agent-tmp')) {
 	const separator = gitignore === '' || gitignore.endsWith('\n') ? '' : '\n';
-	write('.gitignore', `${gitignore}${separator}# Comment and PR bodies written by agents (peppeli)\n.agent-tmp/\n`, {
+	// A new .gitignore must not leave dependencies to be committed.
+	const dependencies = existsSync(gitignorePath) ? '' : 'node_modules/\n';
+	write('.gitignore', `${dependencies}${gitignore}${separator}# Comment and PR bodies written by agents (peppeli)\n.agent-tmp/\n`, {
 		overwrite: true,
 	});
 } else {
