@@ -1,6 +1,6 @@
 {
 	"name": "peppeli",
-	"version": "2.1.1",
+	"version": "2.1.2",
 	"description": "Agent-driven development with GitHub issues and labels: the CLI and scripts of peppeli's pipeline",
 	"type": "module",
 	"bin": {

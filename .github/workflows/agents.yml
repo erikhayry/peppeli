@@ -307,6 +307,13 @@ jobs:
             echo '::endgroup::'
           done < <(node "$PEPPELI/bin/peppeli.mjs" config setup.commands)
 
+      # In a container job `runner.temp` is the host's path, and Claude Code runs inside
+      # the container, so the plugin path comes from PEPPELI ($RUNNER_TEMP, the
+      # container's view). Without the plugin an agent gets its role as plain text and
+      # improvises (erikhayry/tusch#398), so a missing plugin fails the job instead.
+      - name: Check the plugin is where Claude looks
+        run: test -f "$PEPPELI/plugin/protocol.md" -a -d "$PEPPELI/plugin/skills/${{ needs.route.outputs.skill }}"
+
       # For the hand-off check below: only comments after this moment count.
       - run: echo "AGENT_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
@@ -341,7 +348,7 @@ jobs:
             actions: read
           prompt: /peppeli:${{ needs.route.outputs.skill }} ${{ needs.route.outputs.target }}
           claude_args: |
-            --plugin-dir ${{ runner.temp }}/peppeli/plugin
+            --plugin-dir ${{ env.PEPPELI }}/plugin
             --model ${{ needs.route.outputs.model }}
             --max-turns ${{ needs.route.outputs.turns }}
             --allowedTools "${{ needs.route.outputs.tools }}"
@@ -390,7 +397,7 @@ jobs:
             actions: read
           prompt: /peppeli:automate
           claude_args: |
-            --plugin-dir ${{ runner.temp }}/peppeli/plugin
+            --plugin-dir ${{ env.PEPPELI }}/plugin
             --model ${{ needs.route.outputs.automate_model }}
             --max-turns ${{ needs.route.outputs.automate_turns }}
             --allowedTools "${{ needs.route.outputs.automate_tools }}"

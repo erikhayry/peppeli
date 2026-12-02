@@ -126,10 +126,12 @@ jobs:
           node-version: ${{ needs.config.outputs.node }}
 
       - name: Set up and render
-        env:
-          PEPPELI_CONFIG: ${{ runner.temp }}/trusted/repo/peppeli.config.json
         run: |
           set -euo pipefail
+          # $RUNNER_TEMP, not `runner.temp`: this job runs in a container, where only the
+          # former is the right path. A missing config silently means all defaults.
+          export PEPPELI_CONFIG=$RUNNER_TEMP/trusted/repo/peppeli.config.json
+          test -f "$PEPPELI_CONFIG"
           p() { node "$RUNNER_TEMP/trusted/peppeli/bin/peppeli.mjs" "$@"; }
           while IFS= read -r command; do
             [[ -n $command ]] || continue
@@ -176,10 +178,10 @@ jobs:
       # outside the checkout, and only paths that match `merge.regenerate.paths`
       # (and stay inside the repository, outside .git) are copied in.
       - name: Commit and push them
-        env:
-          PEPPELI_CONFIG: ${{ runner.temp }}/trusted/repo/peppeli.config.json
         run: |
           set -euo pipefail
+          export PEPPELI_CONFIG=$RUNNER_TEMP/trusted/repo/peppeli.config.json
+          test -f "$PEPPELI_CONFIG"
           unpacked=$RUNNER_TEMP/unpacked
           mkdir -p "$unpacked"
           tar -xf "$RUNNER_TEMP/generated/files.tar" -C "$unpacked" --no-same-owner --no-same-permissions
