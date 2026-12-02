@@ -2,10 +2,10 @@
 
 Commands below use pnpm; with npm, use `npx peppeli` instead of `pnpm exec peppeli`.
 
-1. **Install** the CLI as a dev dependency, from the `v1` tag:
+1. **Install** the CLI as a dev dependency, from the `v2` tag:
 
    ```sh
-   pnpm add -D github:erikhayry/peppeli#v1
+   pnpm add -D github:erikhayry/peppeli#v2
    ```
 
 2. **Run `pnpm exec peppeli init`.** It writes three short workflows
@@ -27,6 +27,7 @@ Commands below use pnpm; with npm, use `npx peppeli` instead of `pnpm exec peppe
    - Settings → Actions → General: allow GitHub Actions to create and approve pull
      requests.
    - Protect the default branch and require your CI check.
+   - Settings → General: allow auto-merge.
 
 6. **CI:** add a step that keeps agents out of their own instructions:
 
@@ -35,14 +36,30 @@ Commands below use pnpm; with npm, use `npx peppeli` instead of `pnpm exec peppe
      if: github.event_name == 'pull_request'
    ```
 
-   If the ledger and changelog are on, also run `pnpm exec peppeli check-requirements`
+   If requirements and the changelog are on, also run `pnpm exec peppeli check-requirements`
    and `pnpm exec peppeli changelog check`. For failed tests to reach the developer, upload
    a Markdown list of them as the artifact `ci-failures`
    (`pnpm exec peppeli ci-failures <playwright-results.json>` makes one from Playwright's
    JSON report).
 
-7. **Rules:** write the project's conventions in `docs/rules/`, and the
+7. **Scenarios:** requirements are Gherkin scenarios in `.feature` files next to
+   your tests. Add a runner that turns them into tests, e.g.
+   [playwright-bdd](https://vitalets.github.io/playwright-bdd/), and say in your
+   testing rules where feature files and step definitions go.
+
+8. **Rules:** write the project's conventions in `docs/rules/`, and the
    project-specific steps per role in `docs/rules/pipeline.md`.
+
+9. **Approver** (optional; without it every PR waits for you):
+   1. Create a GitHub App (Settings → Developer settings → GitHub Apps) with
+      repository permissions Contents and Pull requests: read and write. No
+      webhook. Install it on the repository.
+   2. Add its Client ID as the secret `APPROVER_CLIENT_ID` and a private key as
+      `APPROVER_PRIVATE_KEY`.
+   3. Set `approve.bot` in the config to its bot name (`<app-slug>[bot]`), and
+      `approve.humanPaths` to files that always need you (e.g. screenshots).
+   4. Branch protection: require 1 approval and dismiss stale approvals when new
+      commits are pushed, so a push after the approval can't merge unreviewed.
 
 Then add `status:idea` to an issue.
 

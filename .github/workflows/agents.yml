@@ -14,7 +14,7 @@ on:
       ref:
         description: The peppeli ref whose scripts and plugin to use; keep it equal to the ref in `uses:`
         type: string
-        default: v1
+        default: v2
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -51,6 +51,7 @@ jobs:
       env: ${{ steps.setup.outputs.env }}
       marketplaces: ${{ steps.setup.outputs.marketplaces }}
       plugins: ${{ steps.setup.outputs.plugins }}
+      allowed_bots: ${{ steps.setup.outputs.allowed_bots }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -80,6 +81,9 @@ jobs:
             echo "node=$(p config setup.node)"
             echo "pnpm=$(p config setup.pnpm)"
             echo "env=$(p config env | tr -d '\n')"
+            # The approver App merges PRs, and the merge starts the tech lead's reconcile.
+            approver=$(p config approve.bot)
+            echo "allowed_bots=claude[bot],github-actions[bot]${approver:+,$approver}"
             # claude-code-action takes newline-separated lists.
             echo 'marketplaces<<EOF'
             p config plugins.marketplaces
@@ -127,6 +131,10 @@ jobs:
               [ "$ACTION" = labeled ] || LABEL=''
               case "$LABEL" in
                 status:idea)         skill=plan;     target=$ISSUE ;;
+                status:approved)
+                  # The human approved the scenarios; drop the waiting label if it is still there.
+                  gh issue edit "$ISSUE" --remove-label status:needs-approval > /dev/null 2>&1 || true
+                  skill='test'; target=$ISSUE ;;
                 status:needs-tests)  skill='test';     target=$ISSUE ;;
                 status:needs-dev)    skill=develop;  target=$ISSUE ;;
                 status:needs-review) skill=reviewer; target=$ISSUE ;;
@@ -139,20 +147,22 @@ jobs:
                     gh issue edit "$ISSUE" --add-label status:idea > /dev/null
                     skill=plan; target=$ISSUE
                   fi ;;
-                *)                   ;;  # other labels start nothing
+                *)                   ;;  # other labels start nothing (needs-approval and needs-human wait for you, reviewed for the approver)
               esac ;;
             issue_comment|pull_request_review|pull_request_review_comment)
               # Only humans start planning/triage; @claude mentions belong to a project's own workflow.
               if [ "$SENDER_TYPE" = Bot ] || printf '%s' "$BODY" | grep -q '@claude'; then
                 :
               elif [ "$EVENT" = issue_comment ] && [ "$IS_PR_COMMENT" = false ]; then
-                if issue_has_label "$ISSUE" status:idea; then skill=plan; target=$ISSUE; fi
+                # Answers to the planner's questions, or changes to the scenarios it wrote.
+                if issue_has_label "$ISSUE" status:idea || issue_has_label "$ISSUE" status:needs-approval; then skill=plan; target=$ISSUE; fi
               elif [ "$REVIEW_STATE" = approved ] && [ -z "$BODY" ]; then
-                :  # a bare approval needs no agent; the human merges
+                :  # a bare approval needs no agent
               else
                 ref=${HEAD_REF:-$(gh pr view "$PR" --json headRefName --jq .headRefName)}
                 n=$(issue_from_ref "$ref")
-                if [ -n "$n" ] && issue_has_label "$n" status:needs-human; then skill=triage; target=$n; fi
+                # A PR waits for the approver (reviewed) or for you (needs-human); a comment on either goes to triage.
+                if [ -n "$n" ] && { issue_has_label "$n" status:needs-human || issue_has_label "$n" status:reviewed; }; then skill=triage; target=$n; fi
               fi ;;
             pull_request)
               if [ "$MERGED" = true ] && [ -n "$(issue_from_ref "$HEAD_REF")" ]; then
@@ -164,6 +174,7 @@ jobs:
             workflow_dispatch)
               if [ "$DISPATCH_AUDIT" = true ]; then skill=tech-lead; target=audit
               elif [ -z "$DISPATCH_ISSUE" ]; then :
+              elif issue_has_label "$DISPATCH_ISSUE" status:approved; then skill='test'; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:needs-tests; then skill='test'; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:needs-dev; then skill=develop; target=$DISPATCH_ISSUE
               elif issue_has_label "$DISPATCH_ISSUE" status:needs-review; then skill=reviewer; target=$DISPATCH_ISSUE
@@ -311,7 +322,8 @@ jobs:
           # Agents hand off by setting labels as claude[bot]; let those events run the next role.
           # github-actions[bot] is a dispatch by pipeline.yml or the hand-off check:
           # only this repo's workflows can act as it, and `route` still decides what runs.
-          allowed_bots: 'claude[bot],github-actions[bot]'
+          # The approver App (`approve.bot`) merges PRs, which starts the tech lead's reconcile.
+          allowed_bots: ${{ needs.route.outputs.allowed_bots }}
           # Claude's own report on the run's summary page, to see why a run stopped
           # (no tool output; show_full_output stays off because logs may be public).
           display_report: 'true'
@@ -449,7 +461,7 @@ jobs:
             gh workflow run "$(node "$PEPPELI/bin/peppeli.mjs" config workflows.agents)" --ref "$BRANCH" -f issue="$ISSUE"
             exit 0
           fi
-          for label in status:idea status:needs-tests status:needs-dev status:needs-review status:needs-human; do
+          for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
             gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
           done
           gh issue edit "$ISSUE" --add-label status:blocked
@@ -608,7 +620,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SKILL: ${{ needs.route.outputs.skill }}
         run: |
-          for label in status:idea status:needs-tests status:needs-dev status:needs-review status:needs-human; do
+          for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
             gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
           done
           gh issue edit "$ISSUE" --add-label status:blocked

@@ -1,0 +1,12 @@
+{
+	"labels": [
+		{
+			"name": "status:reviewed"
+		}
+	],
+	"comments": [
+		{
+			"body": "### Reviewer: PR #11 opened\n<!-- review-notes: 2 -->"
+		}
+	]
+}

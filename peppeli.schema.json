@@ -71,6 +71,12 @@
 								"type": "string"
 							}
 						},
+						"featureSuffixes": {
+							"type": "array",
+							"items": {
+								"type": "string"
+							}
+						},
 						"lastLegacyId": {
 							"type": "number",
 							"default": 0
@@ -322,6 +328,26 @@
 							"default": ""
 						}
 					}
+				}
+			}
+		},
+		"approve": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"humanPaths": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"mergeMethod": {
+					"type": "string",
+					"default": "merge"
+				},
+				"bot": {
+					"type": "string",
+					"default": ""
 				}
 			}
 		},

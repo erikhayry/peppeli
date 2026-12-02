@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Dry-runs the scripts that send a waiting PR back to the developer against the
-# cases in scripts/fixtures/: conflict-bounce.sh (conflict/, issue erikhayry/tusch#168) and
-# checks-bounce.sh (checks/). There is no E2E layer for pipeline scripts, so each
+# Dry-runs the scripts that act on a waiting PR against the cases in
+# scripts/fixtures/: conflict-bounce.sh (conflict/, issue erikhayry/tusch#168),
+# checks-bounce.sh (checks/) and approve.sh (approve/). There is no E2E layer for pipeline scripts, so each
 # acceptance criterion is one fixture directory.
 #
-# Contract a script must meet when its fixtures variable (CONFLICT_FIXTURES or
-# CHECKS_FIXTURES) is <case dir> and DRY_RUN=1:
+# Contract a script must meet when its fixtures variable (CONFLICT_FIXTURES,
+# CHECKS_FIXTURES or APPROVE_FIXTURES) is <case dir> and DRY_RUN=1:
 #   - open PRs come from <case>/prs.json (the shape of `gh pr list --json …`)
 #   - labels and comments of issue <n> come from <case>/issues/<n>.json (the shape of
 #     `gh issue view <n> --json labels,comments`)
@@ -15,6 +15,10 @@
 #     <case>/checks/<sha>.json (the shape of the check-runs API), the jobs of run
 #     <id> from <case>/runs/<id>.json (`gh run view --json jobs`) and its failed
 #     tests from <case>/failures/<id>/ci-failures.md
+#   - approve.sh: check runs as above, the changed files of PR <p> from
+#     <case>/files/<p>.txt, its reviews from <case>/reviews/<p>.json (the reviews
+#     API) and its SonarCloud findings from <case>/sonar/<p>.json
+#     ({ "issues": <n>, "hotspots": <n> })
 #   - every gh command that changes something is printed as
 #     `DRY_RUN: gh <args>` instead of run, with the comment written to a file in
 #     the current directory and its lines printed right after the command, each
@@ -76,6 +80,7 @@ run_cases() {
 
 run_cases conflict-bounce.sh conflict CONFLICT_FIXTURES
 run_cases checks-bounce.sh checks CHECKS_FIXTURES
+run_cases approve.sh approve APPROVE_FIXTURES
 
 if [[ $failed -eq 0 ]]; then
 	echo "bounce fixtures ok"

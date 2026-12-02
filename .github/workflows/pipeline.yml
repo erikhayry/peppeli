@@ -10,7 +10,13 @@ on:
       ref:
         description: The peppeli ref whose scripts to use; keep it equal to the ref in `uses:`
         type: string
-        default: v1
+        default: v2
+    secrets:
+      # The approver App (docs/setup.md). Without it, every clean PR goes to the human.
+      APPROVER_CLIENT_ID:
+        required: false
+      APPROVER_PRIVATE_KEY:
+        required: false
 
 defaults:
   run:
@@ -23,8 +29,9 @@ env:
   BRANCH: ${{ github.event.repository.default_branch || 'main' }}
 
 jobs:
-  # Every open pipeline PR whose issue waits for the human (status:needs-human).
-  # Each script scans them all, so a run that is skipped or replaced loses nothing.
+  # Every open pipeline PR whose issue waits: for the approver (status:reviewed) or
+  # the human (status:needs-human). Each script scans them all, so a run that is
+  # skipped or replaced loses nothing.
   prs:
     if: github.event_name != 'issues'
     concurrency:
@@ -40,6 +47,7 @@ jobs:
       checks: read
     env:
       GH_TOKEN: ${{ github.token }}
+      HAS_APPROVER: ${{ secrets.APPROVER_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,6 +105,25 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}
         run: '"$PEPPELI/scripts/checks-bounce.sh"'
+
+      # A second App, because the agents' App opened the PR and can't approve it. Its
+      # merges start workflows, unlike merges made with GITHUB_TOKEN.
+      - name: Get the approver's token
+        id: approver
+        if: ${{ !cancelled() && env.HAS_APPROVER == 'true' }}
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APPROVER_CLIENT_ID }}
+          private-key: ${{ secrets.APPROVER_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Approve clean PRs, hand the rest to the human
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}
+        env:
+          APPROVER_TOKEN: ${{ steps.approver.outputs.token }}
+        run: '"$PEPPELI/scripts/approve.sh"'
 
   # WIP limit: start the oldest queued issues when slots are free (`wipLimit`).
   queue:

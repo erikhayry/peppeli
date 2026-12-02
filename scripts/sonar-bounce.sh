@@ -5,7 +5,7 @@
 #
 # Run by checks-bounce.sh (pipeline.yml's `prs` job) when the SonarCloud
 # check failed on the newest commit of a waiting PR. Only acts while the issue
-# waits for the human (status:needs-human): earlier stages are still changing the
+# waits (status:reviewed or status:needs-human): earlier stages are still changing the
 # code. Comments the open Sonar issues and hotspots on the issue, moves it to
 # status:needs-dev and starts /develop (a dispatch, since label changes made with
 # GITHUB_TOKEN start no runs). After MAX_ROUNDS bounces it blocks instead, to

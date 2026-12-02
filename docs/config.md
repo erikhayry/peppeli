@@ -14,10 +14,11 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `workflows.regenerate`      | `regenerate.yml`        | The caller of the regenerate workflow                                       |
 | `wipLimit`                  | `5`                     | Issues in progress at once; more wait with the `queued` label               |
 | `rules`                     | `docs/rules`            | The project's rules; every role reads them, and `pipeline.md` per role      |
-| `requirements`              | see below               | The requirements ledger, or `false`                                         |
-| `requirements.ledger`       | `docs/requirements.md`  |                                                                             |
+| `requirements`              | see below               | Scenarios in feature files plus an optional Markdown ledger, or `false`     |
+| `requirements.ledger`       | `docs/requirements.md`  | The older Markdown ledger; a missing file is fine                           |
+| `requirements.featureSuffixes` | `[".feature"]`       | Feature files under `testDirs`; each scenario is a requirement              |
 | `requirements.testDirs`     | `["src"]`               | Where tests carrying `@REQ-…` tags are                                      |
-| `requirements.testSuffixes` | `[".e2e.ts"]`           | Which files there are tests                                                 |
+| `requirements.testSuffixes` | `[".e2e.ts"]`           | Which files there are tests (they may tag requirements too)                 |
 | `requirements.lastLegacyId` | `0`                     | Sequential ids allowed up to REQ-<n>; newer ones are REQ-<issue>-<n>        |
 | `changelog`                 | `{ "dir": "changelog" }`| One entry per issue in `<dir>/<issue>.<type>.md`, or `false`                |
 | `commands.checks`           | `[]`                    | Run before every push and in review, each as its own command                |
@@ -39,5 +40,8 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `merge.union`               | `[]`                    | Files where both sides' lines are kept (e.g. the ledger)                    |
 | `merge.regenerate.paths`    | `[]`                    | Generated files (globs, `*` matches `/`) that take the default branch's version |
 | `merge.regenerate.command`  | `""`                    | Renders them again on the PR branch (the regenerate workflow)               |
+| `approve.humanPaths`        | `[]`                    | Globs (`*` matches `/`) whose change always needs you, e.g. screenshots     |
+| `approve.mergeMethod`       | `merge`                 | How auto-merge merges: `merge`, `squash` or `rebase`                        |
+| `approve.bot`               | `""`                    | The approver App's bot name (`<slug>[bot]`); its merges may start agents    |
 | `sonar.project`             | `""`                    | SonarCloud project key; a failed quality gate sends the PR back             |
 | `lightPaths`                | docs, changelog, `.claude/` | A regex; a change touching only these is `light` for `peppeli ci-scope`  |

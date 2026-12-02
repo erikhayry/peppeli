@@ -2,7 +2,7 @@
 // workflow callers with the ref filled in, a valid config guessed from package.json,
 // the plugin in .claude/settings.json, and that a second run changes nothing.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,7 @@ try {
 	expect(!/\{\{\w+\}\}/.test(agents), 'agents.yml: placeholder left');
 	const pipeline = readFileSync(join(dir, '.github/workflows/pipeline.yml'), 'utf8');
 	expect(pipeline.includes('workflows: [CI]') && pipeline.includes('branches: [main]'), 'pipeline.yml: CI name or branch missing');
+	expect(pipeline.includes('APPROVER_PRIVATE_KEY: ${{ secrets.APPROVER_PRIVATE_KEY }}'), 'pipeline.yml: approver secrets missing');
 
 	const config = JSON.parse(readFileSync(join(dir, 'peppeli.config.json'), 'utf8'));
 	expect(validate(config).length === 0, `config invalid: ${validate(config).join('; ')}`);
@@ -43,9 +44,10 @@ try {
 	expect(config.commands.checks.includes('pnpm exec peppeli check-requirements'), `checks: ${config.commands.checks}`);
 	expect(config.commands.test === 'pnpm run test', `test: ${config.commands.test}`);
 
-	expect(readFileSync(join(dir, 'docs/requirements.md'), 'utf8').startsWith('# Requirements'), 'no starter ledger');
+	// Requirements are scenarios in feature files, so a new repository has none yet.
+	expect(!existsSync(join(dir, 'docs/requirements.md')), 'wrote a Markdown ledger');
 	const ledger = execFileSync(process.execPath, [bin, 'check-requirements'], { cwd: dir, env, encoding: 'utf8' });
-	expect(ledger.startsWith('0 requirements'), `starter ledger check: ${ledger}`);
+	expect(ledger.startsWith('0 requirements (0 scenarios)'), `new repo requirements check: ${ledger}`);
 
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 	expect(settings.enabledPlugins['x@y'] === true, 'settings: existing plugin lost');
@@ -63,15 +65,7 @@ try {
 	execFileSync('git', ['init', '--quiet', bare]);
 	execFileSync(process.execPath, [bin, 'init'], { cwd: bare, env, stdio: 'pipe' });
 	expect(readFileSync(join(bare, '.gitignore'), 'utf8').startsWith('node_modules/\n'), 'new .gitignore lacks node_modules/');
-	// Without a ledger the check says what to do instead of throwing.
-	rmSync(join(bare, 'docs/requirements.md'));
-	let missing = '';
-	try {
-		execFileSync(process.execPath, [bin, 'check-requirements'], { cwd: bare, env, stdio: 'pipe' });
-	} catch (error) {
-		missing = String(error.stderr);
-	}
-	expect(missing.startsWith('No requirements ledger at docs/requirements.md.'), `missing ledger: ${missing}`);
+	expect(readFileSync(join(bare, '.github/workflows/agents.yml'), 'utf8').includes('agents.yml@v2'), 'default ref is not v2');
 	rmSync(bare, { recursive: true, force: true });
 } finally {
 	rmSync(dir, { recursive: true, force: true });

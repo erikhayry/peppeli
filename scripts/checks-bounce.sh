@@ -6,8 +6,8 @@
 #   checks-bounce.sh
 #
 # Run by pipeline.yml's `prs` job when a CI run completes and on the schedule. It
-# scans every open PR on a branch issue-<n>-… whose issue waits for the human
-# (status:needs-human) and reads the check runs of the PR's head commit:
+# scans every open PR on a branch issue-<n>-… whose issue waits
+# (status:reviewed or status:needs-human) and reads the check runs of the PR's head commit:
 #
 #   `test` still running    left alone; the next run looks again
 #   `test` failed           comments the failed steps and tests on the issue, moves

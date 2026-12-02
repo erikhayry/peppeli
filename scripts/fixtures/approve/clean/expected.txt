@@ -1,0 +1,4 @@
+DRY_RUN: gh api repos/o/r/pulls/11/reviews -f event=APPROVE -f commit_id=abc3 -f body=Checks pass, the review is clean and nothing needs a human. <!-- peppeli-approved:abc3 -->
+DRY_RUN: gh pr merge 11 --auto --merge --match-head-commit abc3
+DRY_RUN: gh issue comment 7 --body-file approve-comment.md
+| ### Approver: approved PR #11

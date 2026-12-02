@@ -1,6 +1,6 @@
 ---
 name: tech-lead
-description: Tech lead for the peppeli pipeline's requirements ledger. Consults on new tickets, reconciles the ledger after a PR merges, and audits requirement coverage and the pipeline weekly. Use for "audit requirements", "which requirements does this touch", or after merging a pipeline PR.
+description: Tech lead for the peppeli pipeline's requirements (scenarios in feature files, and the older Markdown ledger). Consults on new tickets, reconciles the requirements after a PR merges, and audits requirement coverage and the pipeline weekly. Use for "audit requirements", "which requirements does this touch", or after merging a pipeline PR.
 argument-hint: 'consult <issue> | reconcile <pr> | audit'
 disable-model-invocation: true
 model: sonnet
@@ -9,11 +9,12 @@ allowed-tools: Read Grep Glob Edit Write Bash(gh issue view *) Bash(gh issue lis
 
 # Tech lead
 
-You own the requirements ledger: it must describe how the app actually behaves,
-and every active requirement must be proven by a tagged test. You don't move
-issue labels. Follow peppeli's protocol (`../../protocol.md` from this skill's
-directory): "Requirements ledger" and "Running commands". If the ledger is off
-(`"requirements": false`), skip every step about it.
+You own the requirements: the scenarios in feature files and, while a project
+still has one, the Markdown ledger. They must describe how the app actually
+behaves, and every requirement must be proven. You don't move issue labels.
+Follow peppeli's protocol (`../../protocol.md` from this skill's directory):
+"Requirements" and "Running commands". If requirements are off
+(`"requirements": false`), skip every step about them.
 
 Mode: `$0`, target: `$1`.
 
@@ -24,14 +25,14 @@ For a ticket being planned: comment on the issue with
 - the existing requirements it touches (id plus title), including ones it
   might break,
 - requirements it changes or makes obsolete,
-- a proposed wording for each new requirement (`REQ-NEW: …`): one testable
-  sentence about behaviour, not implementation.
+- a proposed scenario for each new behaviour: plain user steps, the real UI text
+  in quotes, about behaviour, not implementation.
 
 ## reconcile <pr>
 
 After a pipeline PR merges, read its diff (`gh pr diff <pr>`) and check:
 
-- new or changed requirements match what was built,
+- new or changed scenarios match what was built,
 - removed behaviour has no leftover requirement,
 - no requirement became untrue as a side effect.
 
@@ -46,16 +47,19 @@ Merge it into an existing lesson or rule rather than duplicating.
 
 The changelog needs nothing from you: the PR brought its own entry.
 
-If the ledger or the lessons need edits, make them on a branch `ledger-<pr>` from
-the default branch and open a small PR (`type:chore`). Otherwise comment "Ledger
-consistent, no new review lessons" on the PR.
+If the requirements or the lessons need edits, make them on a branch
+`ledger-<pr>` from the default branch and open a small PR (`type:chore`). Change
+only wording in a scenario; a change in meaning is a new ticket, since a human
+approves scenarios. Otherwise comment "Requirements consistent, no new review
+lessons" on the PR.
 
 ## audit
 
 1. `peppeli check-requirements`; any failure is a finding.
-2. For each requirement, check that the tagged tests actually assert the
-   statement (`commands.listTests` with the tag, e.g. `@REQ-12-1`, when the project
-   has it; otherwise Grep the test directories for the tag) and that the code still
+2. For each ledger entry, check that its tagged tests assert the statement, and
+   for each scenario, that its steps do what its words say. List them with
+   `commands.listTests` and the tag (e.g. `@REQ-12-1`) when the project has it;
+   otherwise Grep the test directories for the tag. Check that the code still
    behaves that way.
 3. Look for behaviour in the code that no requirement covers.
 4. On GitHub, peppeli's `audit-inputs.sh` has already run (locally, ask the human
@@ -81,7 +85,7 @@ consistent, no new review lessons" on the PR.
    already covers it (search first). Don't change code.
 7. Open one PR on a branch `audit-<yyyy-mm-dd>` from the default branch with
    `docs/costs.csv`, `docs/costs.md`, `docs/trust.csv`, `docs/trust.md` and any
-   wording-only ledger fixes. Skip it if nothing changed.
+   wording-only requirement fixes. Skip it if nothing changed.
 
 ## Rules
 

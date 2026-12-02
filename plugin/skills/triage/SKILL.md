@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Routes human feedback on a peppeli pipeline PR. For an issue labelled status:needs-human, reads new human review comments and sends the work back to the tester or developer, answers questions, or files follow-ups.
+description: Routes human feedback on a peppeli pipeline PR. For an issue labelled status:needs-human or status:reviewed, reads new human review comments and sends the work back to the tester or developer, answers questions, or files follow-ups.
 argument-hint: <issue-number>
 disable-model-invocation: true
 model: sonnet
@@ -19,7 +19,8 @@ skill's directory), especially "Running commands".
 
 ## 1. Check entry
 
-The status label must be `status:needs-human`; otherwise stop. Find the PR
+The status label must be `status:needs-human` or `status:reviewed` (the PR
+waited for the approver); otherwise stop. Find the PR
 (`gh pr list --search "Closes #$0" --state open`) and read its reviews and
 comments (`gh pr view <pr> --comments`, plus
 `gh api repos/{owner}/{repo}/pulls/<pr>/comments` for inline ones). Only human
@@ -29,15 +30,20 @@ comments **after** the last agent comment are new.
 
 | Kind                         | Example                                    | Action                                                         |
 | ---------------------------- | ------------------------------------------ | -------------------------------------------------------------- |
-| Behaviour or criteria change | "it should also work for dialogue"         | update the ticket's acceptance criteria → `status:needs-tests` |
+| Behaviour change             | "it should also work for dialogue"         | update the ticket's scenarios → `status:needs-tests`           |
 | Test problem                 | "this test doesn't check X"                | → `status:needs-tests`                                         |
 | Code change                  | "rename this", "move this into a contract" | → `status:needs-dev`                                           |
 | Question                     | "why did you…?"                            | answer on the PR; status unchanged                             |
 | Out of scope                 | "we should also…"                          | `gh issue create` a follow-up and link it; status unchanged    |
-| Approval only                | "LGTM"                                     | nothing; the human merges                                      |
+| Approval only                | "LGTM"                                     | nothing; the human (or the approver) merges                    |
 
 If comments need both tests and code, go to `status:needs-tests` (the tester
-goes first and the developer follows).
+goes first and the developer follows). The human asked for a behaviour change
+themselves, so the changed scenarios need no new approval.
+
+From `status:reviewed`, a question or an out-of-scope comment moves the issue to
+`status:needs-human`: the human is looking, so the approver steps back and they
+merge.
 
 ## 3. Hand off
 
@@ -53,5 +59,5 @@ unclear, ask on the PR and leave the status unchanged.
 **Always comment, even when nothing changes.** If every new comment is an
 approval, information or a question you answered, post
 `### Triage: no action needed` with one line per comment saying why, and
-`Next: status:needs-human (unchanged)`. A run without a comment looks like a
+`Next: status:<current> (unchanged)`. A run without a comment looks like a
 failure to the human.

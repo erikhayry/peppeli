@@ -1,9 +1,27 @@
 {
 	"merge": {
-		"json": ["messages/*.json"],
-		"union": ["docs/requirements.md"],
-		"regenerate": { "paths": ["*/__screenshots__/*.png"], "command": "pnpm exec playwright test screenshots --update-snapshots=changed" }
+		"json": [
+			"messages/*.json"
+		],
+		"union": [
+			"docs/requirements.md"
+		],
+		"regenerate": {
+			"paths": [
+				"*/__screenshots__/*.png"
+			],
+			"command": "pnpm exec playwright test screenshots --update-snapshots=changed"
+		}
 	},
-	"commands": { "updateSnapshots": "pnpm screenshots:update" },
-	"sonar": { "project": "owner_repo" }
+	"commands": {
+		"updateSnapshots": "pnpm screenshots:update"
+	},
+	"sonar": {
+		"project": "owner_repo"
+	},
+	"approve": {
+		"humanPaths": [
+			"*/__screenshots__/*.png"
+		]
+	}
 }

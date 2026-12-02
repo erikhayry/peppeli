@@ -28,16 +28,24 @@ bounce_label_names() {
 	node -e 'const d = JSON.parse(require("fs").readFileSync(0, "utf8")); for (const l of d.labels) console.log(l.name);'
 }
 
-# Succeeds when the issue waits for the human. $1 is the issue number, $2 the JSON
-# of `gh issue view --json labels,comments`. Otherwise logs why and fails.
+# The states in which an issue's PR is open and waits: for the approver
+# (status:reviewed) or for the human (status:needs-human).
+BOUNCE_WAITING='status:reviewed status:needs-human'
+
+# Succeeds when the issue's PR waits, and sets BOUNCE_STATUS to its status label.
+# $1 is the issue number, $2 the JSON of `gh issue view --json labels,comments`.
+# Otherwise logs why and fails.
 bounce_is_waiting() {
-	local issue=$1 json=$2 names status
+	local issue=$1 json=$2 names status label
 	names=$(printf '%s' "$json" | bounce_label_names)
-	if printf '%s\n' "$names" | grep -qx status:needs-human; then
-		return 0
-	fi
+	for label in $BOUNCE_WAITING; do
+		if printf '%s\n' "$names" | grep -qx "$label"; then
+			BOUNCE_STATUS=$label
+			return 0
+		fi
+	done
 	status=$(printf '%s\n' "$names" | grep '^status:' | paste -sd ' ' - || true)
-	echo "Issue #$issue is not status:needs-human (now: ${status:-no status label}); left alone."
+	echo "Issue #$issue is not waiting (status:reviewed or status:needs-human; now: ${status:-no status label}); left alone."
 	return 1
 }
 
@@ -67,9 +75,9 @@ bounce_comment() {
 bounce_hand_off() {
 	local issue=$1 rounds=$2 max_rounds=$3
 	if [[ "$rounds" -ge "$max_rounds" ]]; then
-		bounce_gh issue edit "$issue" --remove-label status:needs-human --add-label status:blocked
+		bounce_gh issue edit "$issue" --remove-label "${BOUNCE_STATUS:-status:needs-human}" --add-label status:blocked
 	else
-		bounce_gh issue edit "$issue" --remove-label status:needs-human --add-label status:needs-dev
+		bounce_gh issue edit "$issue" --remove-label "${BOUNCE_STATUS:-status:needs-human}" --add-label status:needs-dev
 		bounce_gh workflow run "$(cfg workflows.agents)" --ref "${BRANCH:-$(cfg defaultBranch)}" -f issue="$issue"
 	fi
 }
