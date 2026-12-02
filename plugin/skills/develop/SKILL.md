@@ -1,6 +1,6 @@
 ---
 name: develop
-description: Developer role for the peppeli pipeline. Implements an issue labelled status:needs-dev on its branch until the tester's tests and the full suite pass, updates snapshot baselines, then hands it to review.
+description: Developer role for the peppeli pipeline. Implements an issue labelled status:needs-dev on its branch until its scenarios and the full suite pass, updates snapshot baselines, then hands it to review.
 argument-hint: <issue-number>
 disable-model-invocation: true
 model: haiku
@@ -39,17 +39,21 @@ generated files), so what reaches you needs a decision:
 - Generated files (`merge.regenerate.paths`, e.g. screenshot baselines): don't
   choose a side as the answer. Check out either side only to finish the merge,
   then render them again in step 4 and commit the result.
-- An id clash in the requirements ledger: keep both entries.
+- An id clash in the requirements (a feature file or the ledger): keep both.
 - Then run step 3 in full, and steps 4 to 6. Block if a conflict is beyond you.
 
 ## 2. Implement
 
 - Read the failing tests first; they are the spec. Then read the project's rules
   and follow the existing structure for this kind of change.
-- **Don't edit the tester's tests.** If one is wrong (e.g. it contradicts the
-  ticket), block and explain; don't make it pass by changing it. Fixing an
-  obvious typo is fine; say so in your comment.
-- For `Removes REQ-…`: delete the requirement and its now-obsolete tests together.
+- **Don't edit the tester's tests or scenarios.** If one is wrong (e.g. it
+  contradicts the ticket), block and explain; don't make it pass by changing it.
+  Fixing an obvious typo is fine; say so in your comment.
+- **A scenario can't be built as approved** (it contradicts the app or another
+  scenario): comment the scenario you propose (`Changes REQ-…:` and a gherkin
+  block) and move `status:needs-dev` → `status:needs-approval`. The human decides.
+- For `Removes REQ-…`: delete the scenario (or ledger entry) and its now-obsolete
+  tests together.
 - Apply the "Developer" section of the project's `pipeline.md`, if any.
 
 ## 3. Verify

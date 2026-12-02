@@ -16,9 +16,10 @@ act:
 
 - **`peppeli.config.json`** at the repository root: the commands to run
   (`commands.checks`, `commands.test`, `commands.testOne`,
-  `commands.updateSnapshots`), the requirements ledger (`requirements.ledger`,
-  default `docs/requirements.md`), the changelog directory (`changelog.dir`, default
-  `changelog`) and the rules directory (`rules`, default `docs/rules`). A key
+  `commands.updateSnapshots`), the requirements (`requirements`: feature files,
+  plus an optional Markdown ledger, `requirements.ledger`), the changelog
+  directory (`changelog.dir`, default `changelog`) and the rules directory
+  (`rules`, default `docs/rules`). A key
   that is missing has its default; `peppeli config` prints the whole config with
   defaults filled in. Either feature may be turned off (`"requirements": false`,
   `"changelog": false`); then skip every step about it.
@@ -34,18 +35,33 @@ act:
   entry label, stop without changing anything** and say which label you expected.
 - Finish by moving the issue to the next state in a single command:
   `gh issue edit <n> --remove-label <current> --add-label <next>`.
-- Never skip a state. Never set `status:needs-human` yourself unless you are the
-  reviewer and the PR exists.
+- Never skip a state. Never set `status:needs-human` yourself, except as triage,
+  or as the reviewer after a human's PR comments were addressed; otherwise the
+  approver does.
+- Only a human approves scenarios (`status:approved`). The planner may move the
+  label for them when their newest comment approves without asking for a change.
 
-| Skill        | Entry label                    | Exit label(s)                                                           |
-| ------------ | ------------------------------ | ----------------------------------------------------------------------- |
-| `/plan`      | none or `status:idea`          | `status:needs-tests` (or stays `status:idea` while waiting for answers) |
-| `/test`      | `status:needs-tests`           | `status:needs-dev`                                                      |
-| `/develop`   | `status:needs-dev`             | `status:needs-review`                                                   |
-| `/reviewer`  | `status:needs-review`          | `status:needs-human`, or back to `needs-dev` / `needs-tests`            |
-| `/triage`    | `status:needs-human`           | `status:needs-dev`, `status:needs-tests`, or unchanged                  |
-| `/tech-lead` | any (it doesn't move issues)   | none                                                                    |
-| `/automate`  | none (weekly, after the audit) | none; files `type:chore` issues, never moves labels                     |
+```
+status:idea → /plan → status:needs-approval → you: status:approved → /test
+  → status:needs-dev → /develop → status:needs-review → /reviewer → PR + status:reviewed
+  → approver: approves, auto-merge   or   status:needs-human → you
+```
+
+| Role         | Entry label                                    | Exit label(s)                                                                |
+| ------------ | ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| `/plan`      | none, `status:idea` or `status:needs-approval` | `status:needs-approval` (stays `status:idea` while waiting for answers)      |
+| `/test`      | `status:approved` or `status:needs-tests`      | `status:needs-dev`, or `status:needs-approval` when a scenario must change   |
+| `/develop`   | `status:needs-dev`                             | `status:needs-review`, or `status:needs-approval` when a scenario must change |
+| `/reviewer`  | `status:needs-review`                          | `status:reviewed` (`needs-human` after a human's PR comments), or back to `needs-dev`, `needs-tests` or `needs-approval` |
+| approver     | `status:reviewed` (a script, no AI)            | approves and turns on auto-merge, or `status:needs-human` with the reasons   |
+| `/triage`    | `status:needs-human` or `status:reviewed`      | `status:needs-dev`, `status:needs-tests`, `status:needs-human`, or unchanged |
+| `/tech-lead` | any (it doesn't move issues)                   | none                                                                         |
+| `/automate`  | none (weekly, after the audit)                 | none; files `type:chore` issues, never moves labels                          |
+
+`status:needs-tests` is for work sent back to the tester, and for a human who
+skips planning (a bug with clear steps). The approver is `approve.sh` in the
+Pipeline workflow: every condition it checks is a fact, so it needs no agent
+(peppeli's `docs/upkeep.md`).
 
 ## Branches
 
@@ -54,14 +70,25 @@ act:
 - Never stack branches, force-push, or rewrite pushed history.
 - Commit messages: imperative subject, a body explaining why, and
   `Refs #<n>` (the PR body carries `Closes #<n>`).
-- While an issue waits in `status:needs-human`, the pipeline may add commits to
-  its branch: a merge of the default branch, and generated files rendered again
+- While an issue waits in `status:reviewed` or `status:needs-human`, the pipeline
+  may add commits to its branch: a merge of the default branch, and generated files rendered again
   (snapshot baselines). So always `git pull` before you work on a branch, and
   never force-push.
 - When the changelog is on, a user-facing change carries its entry on the
   branch: `<changelog dir>/<issue>.<feature|fix|chore>.md`, one sentence for users,
   written by the developer and checked by the reviewer. Nobody edits a shared
   `CHANGELOG.md`.
+
+## Writing
+
+Two readers, two styles:
+
+- **Anything a human reads** is lean: issue and PR comments, questions, tickets,
+  scenarios, PR bodies, changelog entries, docs. Follow the rules under
+  "Comments" below.
+- **Text only agents read** (prompts, hidden markers, notes for the next role in
+  `.agent-tmp/`) is written for the agent: complete, explicit and structured,
+  with paths, ids and commands. Don't drop a fact to save a line.
 
 ## Comments
 
@@ -101,11 +128,39 @@ Rules (adapted from [i-have-adhd](https://github.com/ayghri/i-have-adhd)):
 
 When a role blocks, the first line is the decision a human must make.
 
+## Questions to a human
+
+Any role that asks a human something (the planner's questions, a block, triage):
+
+- One comment. Number the questions, at most 4, each with 2 to 4 lettered options.
+- **Option `a` is always your recommendation**, listed first and marked `(rec)`.
+- The human replies `1a 2b 3: <free text>`; `all rec` takes every `a`.
+- Ask only what the rules, the code or a sensible default can't settle.
+- This comment may run past the 10-line limit.
+
+```md
+### Planner: 2 questions
+
+Do next: reply with your choices, e.g. `1a 2b`.
+
+1. Who can delete a comic?
+   a. Anyone (rec)
+   b. Only the person who made it
+2. Undo after deleting?
+   a. No (rec)
+   b. A 10-second "Undo" message
+
+Next: `status:idea` (waiting for your answers)
+```
+
+Locally, the same rules apply through AskUserQuestion: your recommendation first,
+its label ending in "(Recommended)".
+
 **Trust marker (planner only).** When `/plan` writes the ticket after the human
 answered its questions, its comment carries one hidden line
 `<!-- trust:plan asked=<n> accepted=<n> changed=<n> -->`. The planner counts each
-answered question, not each comment: an answer that matches the suggestion is
-accepted, anything else is changed, and "all suggestions" accepts every one
+answered question, not each comment: an answer of `a` (the recommendation) is
+accepted, anything else is changed, and `all rec` accepts every one
 (`accepted + changed = asked`). A run that only asks questions, or skips asking,
 adds no marker. `peppeli trust` reads the latest marker.
 
@@ -155,7 +210,7 @@ A shell doesn't change what a role may do. For every role:
 
 Before pushing, run each command in `commands.checks`, then `commands.test`, each
 as its own command. Report results honestly in your comment: what ran, what
-passed, what didn't. When the ledger is on, `peppeli check-requirements` is
+passed, what didn't. When requirements are on, `peppeli check-requirements` is
 one of them if the project hasn't listed it already; when the changelog is on, so
 is `peppeli changelog check`.
 
@@ -228,7 +283,7 @@ rule that should change) becomes a new issue, never a TODO in code:
 Set `status:blocked` (removing the current status) and comment the reason
 **and the decision a human must make** when:
 
-- the ticket is ambiguous or contradicts the requirements ledger,
+- the ticket is ambiguous or contradicts the existing requirements,
 - you've tried twice and the same check still fails,
 - you'd need to change something outside your role (e.g. the developer finding a
   wrong test), or
@@ -236,22 +291,46 @@ Set `status:blocked` (removing the current status) and comment the reason
 
 Don't guess. A clear block is better than a wrong PR.
 
-## Requirements ledger
+## Requirements
 
-When the ledger is on (`requirements` in the config):
+When requirements are on (`requirements` in the config):
 
-- The ledger is the source of truth for behaviour; tickets cite its ids. Every
-  requirement is scoped to the issue that adds it: `REQ-<issue>-<n>` (REQ-98-1,
-  REQ-98-2), so tickets running in parallel can't take the same id. A project may
-  keep older sequential ids (REQ-001 …) up to `requirements.lastLegacyId`.
-- Each requirement is a `### REQ-… <title>` heading followed by `- Status: active`,
-  `- Statement: …`, `- Why: …` and `- Proven by: tagged tests` (or
-  `- Proven by: gap (#issue)` for a known gap).
-- Tests prove a requirement by carrying its id as a tag (`@REQ-98-1`) in the test
-  title or tag list. `peppeli check-requirements` fails on unknown, duplicate or
-  malformed ids, untested active requirements, stale gaps and tagged skipped tests.
-- The **planner** proposes new requirements in the ticket (`REQ-NEW: …`).
-- The **tester** adds them to the ledger as `REQ-<issue>-<n>` and tags the
-  tests that prove them, so the check passes.
+- **Scenarios are the requirements.** Each scenario in a feature file
+  (`requirements.featureSuffixes`, default `.feature`, under
+  `requirements.testDirs`) is one requirement. It carries one id tag,
+  `@REQ-<issue>-<n>` (REQ-98-1, REQ-98-2), scoped to the issue that adds it so
+  tickets running in parallel can't take the same id. The project's Gherkin runner
+  (e.g. playwright-bdd) turns each scenario into a test, so a scenario proves itself.
+- **A human approves them, so write them for a human**: plain user steps, the
+  real UI text in quotes, one behaviour each. No selectors, routes, ids or tags.
+
+  ```gherkin
+  Feature: Comic library
+
+    Scenario: Delete a comic
+      Given I have a comic "Moon"
+      When I press "Delete Moon"
+      Then I don't see "Moon" in my library
+  ```
+
+- The **planner** writes them in the ticket; the human approves them
+  (`status:approved`).
+- The **tester** copies them into feature files and adds the id tags. Wording may
+  change (a typo, an existing step's phrasing); meaning may not.
+- **After approval, a change in meaning goes back to the human.** Whoever finds
+  that a Given, When or Then must change posts the new scenario in their comment
+  (`Changes REQ-…:` and a gherkin block) and moves the issue to
+  `status:needs-approval`.
+- Other tests (accessibility, screenshots) may carry a scenario's id as a tag too.
+- **The Markdown ledger** (`requirements.ledger`) is optional and older: each
+  `### REQ-… <title>` heading has `- Status: active`, `- Statement: …`, `- Why: …`
+  and `- Proven by: tagged tests` (or `- Proven by: gap (#issue)`), and tests
+  prove it by carrying its id as a tag (`@REQ-012`). A project moves its entries
+  to feature files (an id keeps its number) and deletes each from the ledger in
+  the same commit. Ids up to `requirements.lastLegacyId` may be sequential.
+- `peppeli check-requirements` fails on a scenario without exactly one id, an id
+  on a Feature, Rule or Examples, malformed, duplicate or new sequential ids,
+  skipped scenarios and tagged skipped tests, ledger entries no test tags, and
+  stale gaps.
 - The **tech lead** edits wording, removes obsolete requirements, and audits
   coverage; it never weakens a requirement to make a test pass.

@@ -1,23 +1,29 @@
-Keep the whole ticket under about 60 lines. Say each thing once; link the
-requirements ledger and the code instead of copying them. Leave out a section that
-doesn't apply (no ledger, no UI).
+Keep the whole ticket under about 60 lines. Say each thing once; link existing
+requirements and the code instead of copying them. Leave out a section that
+doesn't apply (no requirements touched, no UI).
 
-## Problem / idea
+## Problem
 
 <What the user wants and why, in at most three sentences.>
 
-## Requirements
+## Scenarios
 
-- REQ-0xx (existing; unchanged), one line each, no restating
-- Changes REQ-0xx: <new statement> (only if behaviour changes)
-- Removes REQ-0xx (only if obsolete)
-- REQ-NEW: <one-sentence statement> (the tester assigns the id)
+What you approve. Each scenario becomes one requirement and one test.
 
-## Acceptance criteria
+```gherkin
+Feature: <the area, in the user's words>
 
-One line each; each becomes one test tagged with its requirement.
+  Scenario: <what the user does, in a few words>
+    Given <the state the user starts in>
+    When <what the user does, with the UI text in quotes>
+    Then <what the user sees>
+```
 
-- [ ] Given <state>, when <action>, then <observable result>. (REQ-…)
+## Existing requirements
+
+- REQ-… (touched, unchanged), one line each, no restating
+- Changes REQ-…: scenario "<title>" above replaces it
+- Removes REQ-… (obsolete)
 
 ## Views affected
 
@@ -29,4 +35,4 @@ One line each; each becomes one test tagged with its requirement.
 
 ## Notes for the tester and developer
 
-<At most 5 pointers: files to start from, test helpers, risks.>
+<At most 5 pointers: files to start from, existing steps to reuse, risks.>

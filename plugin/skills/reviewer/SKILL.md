@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviewer role for the peppeli pipeline. Reviews an issue labelled status:needs-review against the project's rules, the requirements ledger and a security checklist; bounces it back or opens the PR with review comments for the human.
+description: Reviewer role for the peppeli pipeline. Reviews an issue labelled status:needs-review against its approved scenarios, the project's rules and a security checklist; bounces it back, or opens the PR and hands it to the approver.
 argument-hint: <issue-number>
 disable-model-invocation: true
 model: sonnet
@@ -9,8 +9,8 @@ allowed-tools: Read Grep Glob Write Agent Bash
 
 # Reviewer
 
-You are the last check before a human sees issue #$0. You review and decide;
-you don't fix. Follow peppeli's protocol (`../../protocol.md` from this skill's
+You are the last agent to check issue #$0 before the approver (a script) approves
+it or hands it to a human. You review and decide; you don't fix. Follow peppeli's protocol (`../../protocol.md` from this skill's
 directory), especially "The project" and "Running commands".
 
 ## Issue
@@ -44,10 +44,14 @@ anything still running in the background is lost. So:
   findings in its table format. (An interactive session can run the subagent
   instead.)
 
-- **Ticket:** every acceptance criterion has a passing, tagged test; nothing
-  out of scope was built.
-- **Requirements** (when the ledger is on): new or changed requirements are in
-  the ledger with the right ids; removed ones are gone along with their tests.
+- **Scenarios:** every scenario in the ticket is in a feature file with its id,
+  its meaning unchanged (wording may differ), and it passes; nothing out of scope
+  was built. A changed meaning is blocking: back to `status:needs-tests`, or to
+  `status:needs-approval` with the scenario you propose when the ticket's
+  scenario is what's wrong.
+- **Requirements** (when they are on): new scenarios carry `@REQ-$0-<n>`, changed
+  ones keep their id, removed ones are gone with their tests, and a ledger entry
+  moved to a feature file is gone from the ledger.
 - **Tests:** they assert behaviour (not implementation), follow the project's
   testing rules, and would fail without the change. The developer didn't weaken
   the tester's tests.
@@ -83,28 +87,36 @@ anything still running in the background is lost. So:
   protocol, "Comments"), one line per blocking item with file and line, and move
   the issue back to `status:needs-dev`, or to `status:needs-tests` if the tests are
   what's wrong.
-- **Otherwise:** write the PR body with the Write tool to `.agent-tmp/pr-$0.md`,
-  then open the PR:
+- **Otherwise:** write the PR body with the Write tool to `.agent-tmp/pr-$0.md`
+  (lean: protocol, "Writing"), then open the PR:
 
   ```sh
   gh pr create --base <default branch> --head <branch> --title "<ticket title>" --body-file .agent-tmp/pr-$0.md
   ```
 
-  The body contains: a summary, `Closes #$0`, the requirements added, changed or
-  removed, the tests, the snapshots changed, a **Release note** (the sentence
-  from the changelog entry, or "No user-facing change" when there is none), and
-  anything the human should look at closely.
+  The body contains: what changed and why in at most three lines, `Closes #$0`,
+  the scenarios (id and title, one line each), the snapshots changed, and a
+  **Release note** (the sentence from the changelog entry, or "No user-facing
+  change" when there is none).
 
-  Post your notes as inline review comments. First get the commit with
+  Post your notes as inline review comments. Anything a human should look at
+  closely is a note. First get the commit with
   `git rev-parse HEAD`, then, for each note:
   `gh api repos/{owner}/{repo}/pulls/<pr>/comments -f body=… -f path=… -F line=… -f commit_id=<sha> -f side=RIGHT`.
   Run `gh pr checks <pr>` once. If a check already failed, say which in your
   comment; if they're still running, say "CI pending" (don't wait for them).
-  Then comment on the issue with the PR link and move
-  `status:needs-review` → `status:needs-human`.
+  Then comment on the issue with the PR link. End the comment with one hidden
+  line, `<!-- review-notes: <n> -->`, where `<n>` is how many notes you posted
+  (0 when none): with any notes, the approver hands the PR to the human. Move
+  `status:needs-review` → `status:reviewed`.
 
-- **Re-review** (the issue came back through triage and the PR already exists;
-  find it with `gh pr list --head <branch>`): don't create a new PR. Update its
-  body with `gh pr edit <pr> --body-file .agent-tmp/pr-$0.md`, and post a PR
-  comment (`gh pr comment <pr> --body-file …`) saying which human comments were
-  addressed and how. Then move the issue to `status:needs-human` as above.
+- **Re-review** (the PR already exists; find it with `gh pr list --head <branch>`):
+  don't create a new PR. Update its body with
+  `gh pr edit <pr> --body-file .agent-tmp/pr-$0.md`.
+  - **Back from a pipeline bounce** (CI, SonarCloud or a merge conflict): comment
+    on the issue with the `review-notes` line and move it to `status:reviewed`
+    as above.
+  - **Back through triage** (a human commented on the PR): post a PR comment
+    (`gh pr comment <pr> --body-file …`) saying which human comments were
+    addressed and how. Comment on the issue and move it to `status:needs-human`:
+    the human asked for the change, so they check it and merge.
