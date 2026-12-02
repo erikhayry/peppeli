@@ -146,7 +146,7 @@ hand_to_human() {
 	{
 		echo '### Approver: needs you'
 		echo
-		echo "Do next: look at PR #$pr, then merge it or comment what to change."
+		echo "Do next: $(mention)look at PR #$pr, then merge it or comment what to change."
 		echo
 		local n=1 reason
 		for reason in "$@"; do

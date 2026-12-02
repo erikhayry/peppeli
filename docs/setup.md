@@ -15,8 +15,9 @@ Commands below use pnpm; with npm, use `npx peppeli` instead of `pnpm exec peppe
    `.gitignore`. Existing files are kept; `--force` rewrites the workflows.
 
 3. **Edit `peppeli.config.json`** ([config.md](config.md)): the commands agents
-   run, how a job sets the project up, and the name of your CI workflow and its
-   required check.
+   run, how a job sets the project up, the name of your CI workflow and its
+   required check, and `notify`: your GitHub login, so agents mention you when
+   they need you.
 
 4. **Labels:** `pnpm exec peppeli sync-labels` (needs `gh` logged in).
 

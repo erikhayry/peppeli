@@ -9,3 +9,13 @@ export PEPPELI_ROOT
 cfg() {
 	node "$PEPPELI_ROOT/bin/peppeli.mjs" config "$1"
 }
+
+# Mentions of the people in `notify` ("@a @b ", with a trailing space), or nothing.
+# Put in front of a line that asks a human to act, so they get a notification.
+mention() {
+	local logins
+	logins=$(cfg notify | sed -n 's/^\(.\)/@\1/p' | paste -sd' ' -)
+	if [[ -n $logins ]]; then
+		printf '%s ' "$logins"
+	fi
+}

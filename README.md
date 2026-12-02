@@ -54,6 +54,9 @@ Then follow the steps `init` prints: [docs/setup.md](docs/setup.md).
   2. Read its scenarios. Add `status:approved`, or comment what to change.
   3. Clean PRs merge on their own. A PR that needs you gets `status:needs-human`
      and a comment saying why: merge it, or comment on it to send work back.
+
+  Every comment that needs you mentions the logins in `notify`, so GitHub
+  notifies you.
 - **Locally:** the same skills, e.g. `/peppeli:plan "an idea"` or `/peppeli:develop 42`.
 
 The rules every agent follows are in [plugin/protocol.md](plugin/protocol.md); the

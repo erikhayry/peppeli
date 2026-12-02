@@ -45,6 +45,12 @@
 			"type": "number",
 			"default": 5
 		},
+		"notify": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
 		"rules": {
 			"type": "string",
 			"default": "docs/rules"

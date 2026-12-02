@@ -29,6 +29,7 @@ expect develop-defaults "model=haiku
 turns=150
 tools=Read,Grep,Glob,Write,Edit,Bash" peppeli role develop
 expect default-merge-method merge peppeli config approve.mergeMethod
+expect default-notify '' peppeli config notify
 expect default-feature-suffix .feature peppeli config requirements.featureSuffixes
 expect audit-defaults model=opus bash -c "node '$root/bin/peppeli.mjs' role tech-lead audit | sed -n 1p"
 
@@ -66,6 +67,9 @@ expect invalid "$work/bad.json:
 echo '{ "approve": { "mergeMethod": "fast-forward" } }' > "$work/method.json"
 expect bad-merge-method "$work/method.json:
   approve.mergeMethod: one of merge, squash, rebase" bash -c "PEPPELI_CONFIG='$work/method.json' node '$root/bin/peppeli.mjs' config check"
+echo '{ "notify": ["@erik", "acme/leads", "ok-name"] }' > "$work/notify.json"
+expect bad-notify "$work/notify.json:
+  notify: \"@erik\" is not a GitHub login or org/team (no @)" bash -c "PEPPELI_CONFIG='$work/notify.json' node '$root/bin/peppeli.mjs' config check"
 echo '{ nope' > "$work/broken.json"
 expect broken-json-fails 1 bash -c "PEPPELI_CONFIG='$work/broken.json' node '$root/bin/peppeli.mjs' config >/dev/null 2>&1; echo \$?"
 

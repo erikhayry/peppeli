@@ -119,7 +119,7 @@ bounce_ci() {
 			printf '%s\n\n' "$tests"
 		fi
 		if [[ "$rounds" -ge "$max_rounds" ]]; then
-			echo "This failed $rounds times already, so the issue is **blocked**: a human needs to look at the run."
+			echo "$(mention)This failed $rounds times already, so the issue is **blocked**: a human needs to look at the run."
 		else
 			echo 'Developer: reproduce the failure, fix it on the branch without weakening a test, run the usual checks, push, and hand off to review as usual.'
 			if [[ -n $update_snapshots ]]; then
