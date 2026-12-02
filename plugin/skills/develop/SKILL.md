@@ -58,6 +58,10 @@ generated files), so what reaches you needs a decision:
 
 ## 3. Verify
 
+First commit and push what you have (`Refs #$0`): on GitHub a run that stops
+loses everything that isn't pushed. Run every command in the foreground with a
+600000 ms timeout, never in the background: nothing wakes you to read its result.
+
 Run the new tests with `commands.testOne` and each test's title (they must pass
 now), then each command in `commands.checks`, then `commands.test` (the full
 suite), each as its own command (protocol, "Checks"). Repeat until everything

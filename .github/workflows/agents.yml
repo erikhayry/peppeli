@@ -319,6 +319,10 @@ jobs:
 
       - name: Run /peppeli:${{ needs.route.outputs.skill }} ${{ needs.route.outputs.target }}
         id: claude
+        env:
+          # Nothing wakes an agent on GitHub: a command left running in the background
+          # is lost, and the run ends without handing off (protocol, "Running commands").
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -374,6 +378,10 @@ jobs:
         id: automate
         if: ${{ !cancelled() && needs.route.outputs.target == 'audit' && steps.claude.outcome != 'skipped' }}
         continue-on-error: true # the audit's own result decides the job
+        env:
+          # Nothing wakes an agent on GitHub: a command left running in the background
+          # is lost, and the run ends without handing off (protocol, "Running commands").
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
         uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
