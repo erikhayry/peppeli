@@ -206,7 +206,9 @@ A shell doesn't change what a role may do. For every role:
   protocol comment and a label move; a run that just stops is blocked
   automatically ("ended without handing off").
 - **Never run anything in the background, and never end your turn to wait.**
-  On GitHub the run ends when you stop, and background work is lost. Run
+  On GitHub the run ends when you stop, and background work is lost; the agents
+  workflow sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so the option is gone
+  there. Run
   commands in the foreground with a long timeout (a full test suite can take
   minutes: use 600000 ms), and do subagent checks inline (see `/reviewer`).
 - **Never wait for approval.** If a command you need is denied twice, block (see
