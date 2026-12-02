@@ -54,10 +54,10 @@ expect() {
 }
 
 in_progress() { # in_progress <count>: that many issues, spread over the counted labels
-	local labels=(status:needs-tests status:needs-dev status:needs-review status:needs-human)
+	local labels=(status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human)
 	local specs=() i
 	for ((i = 1; i <= $1; i++)); do
-		specs+=("$i|${labels[i % 4]}")
+		specs+=("$i|${labels[i % 6]}")
 	done
 	issues "${specs[@]}"
 }
@@ -88,6 +88,11 @@ issues '1|status:needs-tests' '2|status:needs-dev' '3|status:needs-review' '4|st
 	'5|status:needs-human'
 run full
 expect 'needs-human counts towards the limit' 0 '' 'WIP: 5 in progress'
+
+issues '1|status:approved' '2|status:reviewed' '3|status:needs-dev' '4|status:approved,queued' \
+	'5|status:needs-approval' '6|status:idea'
+run full
+expect 'approved and reviewed count; queued, needs-approval and idea do not' 1 '' 'WIP: 3 in progress'
 
 in_progress 5
 run full 5
@@ -127,6 +132,11 @@ issues '21|status:needs-tests,queued|2026-01-03T00:00:00Z' '22|status:needs-test
 	'23|status:needs-tests,queued|2026-01-02T00:00:00Z' '24|status:needs-dev'
 run next 2
 expect 'next 2 prints the two oldest queued issues' 0 $'22\n23'
+
+issues '41|status:approved,queued|2026-01-03T00:00:00Z' '42|status:needs-tests,queued|2026-01-02T00:00:00Z' \
+	'43|status:needs-approval,queued|2026-01-01T00:00:00Z'
+run next 3
+expect 'next takes approved and needs-tests issues, oldest first' 0 $'42\n41'
 
 issues '31|status:needs-dev'
 run next 2

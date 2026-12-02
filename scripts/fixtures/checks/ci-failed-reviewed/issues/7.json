@@ -1,0 +1,4 @@
+{
+	"labels": [{ "name": "status:reviewed" }],
+	"comments": [{ "body": "### Reviewer: PR opened" }]
+}

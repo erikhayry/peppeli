@@ -6,7 +6,7 @@
 # Run by pipeline.yml's `prs` job after sync-branches.sh, which has already merged
 # main wherever that needed no judgement; what is left needs the developer. It
 # scans every open PR. A PR counts when its branch is issue-<n>-… and GitHub
-# reports it CONFLICTING, and its issue waits for the human (status:needs-human).
+# reports it CONFLICTING, and its issue waits (status:reviewed or status:needs-human).
 # SKIP_PRS lists PR numbers to leave alone: the ones sync-branches.sh just pushed
 # to, for which GitHub may still report the old state. The script comments the
 # conflicting files on the issue, moves it to status:needs-dev and dispatches

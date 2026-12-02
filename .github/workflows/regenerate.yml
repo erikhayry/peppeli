@@ -18,7 +18,7 @@ on:
       ref:
         description: The peppeli ref whose scripts to use; keep it equal to the ref in `uses:`
         type: string
-        default: v1
+        default: v2
 
 defaults:
   run:

@@ -33,3 +33,7 @@ jobs:
     uses: erikhayry/peppeli/.github/workflows/pipeline.yml@{{REF}}
     with:
       ref: {{REF}}
+    # The approver App (peppeli's docs/setup.md); optional.
+    secrets:
+      APPROVER_CLIENT_ID: ${{ secrets.APPROVER_CLIENT_ID }}
+      APPROVER_PRIVATE_KEY: ${{ secrets.APPROVER_PRIVATE_KEY }}

@@ -1,0 +1,12 @@
+{
+	"labels": [
+		{
+			"name": "status:reviewed"
+		}
+	],
+	"comments": [
+		{
+			"body": "<!-- review-notes: 1 -->"
+		}
+	]
+}

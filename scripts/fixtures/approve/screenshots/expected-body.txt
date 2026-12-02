@@ -1,0 +1,2 @@
+1. Files that need your eyes: 1 (`src/tests/e2e/__screenshots__/landing.png`)
+Do next: look at PR #11

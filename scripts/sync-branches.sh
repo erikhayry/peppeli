@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keeps waiting pipeline PRs merged with main, so what the human merges was tested
+# Keeps waiting pipeline PRs merged with main, so what gets merged was tested
 # against the main it lands on, and so conflicts that need no judgement never stop
 # the flow. No AI.
 #
@@ -8,7 +8,7 @@
 # <clone> is a full clone of the repo that may push (not the checkout this script
 # runs from: it switches branches). Run by pipeline.yml's `prs` job when main moves
 # and on the schedule. For every open PR on a branch issue-<n>-… whose issue waits
-# for the human (status:needs-human) and is behind main, it merges main with
+# (status:reviewed or status:needs-human) and is behind main, it merges main with
 # merge-main.sh and pushes. Then:
 #
 #   merged cleanly             CI is started for the branch (start-ci.sh: the PR's

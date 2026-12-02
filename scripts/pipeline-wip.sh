@@ -2,9 +2,11 @@
 # WIP limit for the agent pipeline (issue erikhayry/tusch#77, raised to 5 in erikhayry/tusch#183;
 # docs/rules/workflow.md).
 #
-# An issue is "in progress" from the moment the tester starts until a human
-# merges or closes it: open, labelled status:needs-tests (and not `queued`),
-# status:needs-dev, status:needs-review or status:needs-human.
+# An issue is "in progress" from the moment the tester starts until it is merged
+# or closed: open, labelled status:approved or status:needs-tests (and not
+# `queued`), status:needs-dev, status:needs-review, status:reviewed or
+# status:needs-human. Waiting for the human's approval of the scenarios
+# (status:needs-approval) takes no slot.
 #
 #   pipeline-wip.sh full [exclude]  exit 0 if the limit issues (other than
 #                                   `exclude`) are in progress, 1 otherwise
@@ -22,10 +24,12 @@ limit=${WIP_LIMIT:-$(cfg wipLimit)}
 in_progress() {
 	local exclude=${1:-}
 	{
-		gh issue list --state open --label status:needs-tests --limit 100 \
-			--json number,labels --jq '.[] | select([.labels[].name] | index("queued") | not) | .number'
 		local label
-		for label in status:needs-dev status:needs-review status:needs-human; do
+		for label in status:approved status:needs-tests; do
+			gh issue list --state open --label "$label" --limit 100 \
+				--json number,labels --jq '.[] | select([.labels[].name] | index("queued") | not) | .number'
+		done
+		for label in status:needs-dev status:needs-review status:reviewed status:needs-human; do
 			gh issue list --state open --label "$label" --limit 100 --json number --jq '.[].number'
 		done
 	} | sort -u | grep -vx "${exclude:-none}" || true
@@ -55,8 +59,9 @@ case "${1:-}" in
 			echo "next: count must be a positive integer, got '$n'" >&2
 			exit 2
 		}
-		gh issue list --state open --label status:needs-tests --label queued --limit 100 \
-			--json number,createdAt --jq "sort_by(.createdAt) | .[0:$n][] | .number"
+		# Queued issues wait for /test: approved scenarios, or a bug sent straight to tests.
+		gh issue list --state open --label queued --limit 100 --json number,createdAt,labels \
+			--jq "[.[] | select([.labels[].name] | index(\"status:approved\") or index(\"status:needs-tests\"))] | sort_by(.createdAt) | .[0:$n][] | .number"
 		;;
 	*)
 		echo "usage: $0 full [exclude] | limit | free | next [n]" >&2
