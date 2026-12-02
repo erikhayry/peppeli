@@ -33,6 +33,7 @@ run bash scripts/check-main-health.sh
 run bash scripts/check-wip-script.sh
 run bash scripts/check-agent-commits-cases.sh
 run bash scripts/check-config.sh
+run bash scripts/check-requirements-cases.sh
 run node scripts/check-skill-tools.mjs
 run node scripts/check-init.mjs
 run node scripts/schema.mjs check

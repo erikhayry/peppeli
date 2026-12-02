@@ -5,11 +5,10 @@
 //   peppeli.config.json                 commands and setup, guessed from package.json
 //   .claude/settings.json               the peppeli plugin, for local runs
 //   docs/rules/pipeline.md              a place for project-specific role steps
-//   docs/requirements.md                an empty requirements ledger (it is on by default)
 //   .gitignore                          .agent-tmp/, where agents write comment bodies
 //                                       (and node_modules/ when init creates the file)
 //
-//   peppeli init [--ref v1] [--force] [--dry-run]
+//   peppeli init [--ref v2] [--force] [--dry-run]
 //
 // Existing files are left alone, except that .claude/settings.json and .gitignore
 // get the lines they lack. --force rewrites the workflow files. Prints what is
@@ -26,7 +25,7 @@ const option = (name, fallback) => {
 	const index = args.indexOf(name);
 	return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
 };
-const ref = option('--ref', 'v1');
+const ref = option('--ref', 'v2');
 const force = flag('--force');
 const dryRun = flag('--dry-run');
 const root = option('--dir', repoRoot());
@@ -60,7 +59,7 @@ function guessConfig() {
 	const pnpmVersion = /^pnpm@([\d.]+)/.exec(pkg.packageManager ?? '')?.[1] ?? (pnpm ? '10' : '');
 	const checks = ['check', 'typecheck', 'lint'].filter((name) => scripts[name]).map(run);
 	const config = {
-		$schema: 'https://raw.githubusercontent.com/erikhayry/peppeli/v1/peppeli.schema.json',
+		$schema: 'https://raw.githubusercontent.com/erikhayry/peppeli/v2/peppeli.schema.json',
 		defaultBranch: 'main',
 		ci: { workflow: 'ci.yml', name: 'CI', check: 'test' },
 		commands: {
@@ -95,9 +94,6 @@ for (const name of ['agents.yml', 'pipeline.yml', 'regenerate.yml']) {
 
 write(CONFIG_FILE, guessConfig());
 write(join(config?.rules ?? 'docs/rules', 'pipeline.md'), readFileSync(join(TEMPLATES, 'docs/pipeline.md'), 'utf8'));
-if (config?.requirements !== false) {
-	write(config?.requirements?.ledger ?? 'docs/requirements.md', readFileSync(join(TEMPLATES, 'docs/requirements.md'), 'utf8'));
-}
 
 // The plugin for local runs: Claude Code installs it from the peppeli repository.
 const settingsPath = '.claude/settings.json';
@@ -139,4 +135,7 @@ ${dryRun ? 'Dry run: nothing was written.\n\n' : ''}Left to do by hand (docs/set
    CLAUDE_CODE_OAUTH_TOKEN secret (claude setup-token).
 4. Add a step to CI that runs: ${peppeli} check-agent-commits <base>...HEAD
 5. Settings → Actions → General: allow GitHub Actions to create and approve
-   pull requests.`);
+   pull requests.
+6. Requirements are scenarios in .feature files: add a Gherkin runner for your
+   tests (e.g. playwright-bdd).
+7. Optional: the approver App, so clean PRs merge without you.`);
