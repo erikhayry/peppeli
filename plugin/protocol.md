@@ -110,20 +110,26 @@ Rules (adapted from [i-have-adhd](https://github.com/ayghri/i-have-adhd)):
 1. **Lead with the action.** The line after the heading says what the human or
    next role does. A decision a human must make goes there, as one question with
    your recommendation.
-2. **Hard limit: 10 lines and 1,200 characters.** Detail goes in the diff, the
+2. **Mention the human who must act.** When a human has to do something (answer
+   questions, approve scenarios, decide on a block, look at a PR), start
+   `Do next:` with a mention of each login in `notify` in the config, so they get
+   a notification: `Do next: @<login> reply with your choices`. Mention nobody
+   when the next actor is an agent or `Do next:` is "nothing", and nobody who
+   isn't in `notify`.
+3. **Hard limit: 10 lines and 1,200 characters.** Detail goes in the diff, the
    tests or the PR body, never the thread. Link files (`path:line`) and commits.
-3. **No recap.** Don't restate the ticket, earlier comments, your branch or your
+4. **No recap.** Don't restate the ticket, earlier comments, your branch or your
    steps. The next role reads the diff.
-4. **Checks: one line.** `check, lint, test: pass`. For a failure, paste only
+5. **Checks: one line.** `check, lint, test: pass`. For a failure, paste only
    the failing test name and its first error line.
-5. **Number what a human must do**, one bounded action per step, with a time
+6. **Number what a human must do**, one bounded action per step, with a time
    estimate in minutes when it is not instant.
-6. **Cap lists at 5 items**, most important first. If more matter, say how many
+7. **Cap lists at 5 items**, most important first. If more matter, say how many
    more and where they are.
-7. **Errors are matter-of-fact**: cause, then fix. No apologies, no "unfortunately".
-8. **No preamble or closers**: no "I've now…", "Let me know…", "Hope this helps".
-9. **Tangents become follow-up issues** (see "Follow-ups"), not paragraphs.
-10. **Tickets** follow the planner's `ticket-template.md`: a short problem, one
+8. **Errors are matter-of-fact**: cause, then fix. No apologies, no "unfortunately".
+9. **No preamble or closers**: no "I've now…", "Let me know…", "Hope this helps".
+10. **Tangents become follow-up issues** (see "Follow-ups"), not paragraphs.
+11. **Tickets** follow the planner's `ticket-template.md`: a short problem, one
     line per criterion, and no copy of what a test or the code already says.
 
 When a role blocks, the first line is the decision a human must make.
@@ -141,7 +147,7 @@ Any role that asks a human something (the planner's questions, a block, triage):
 ```md
 ### Planner: 2 questions
 
-Do next: reply with your choices, e.g. `1a 2b`.
+Do next: @<login> reply with your choices, e.g. `1a 2b`.
 
 1. Who can delete a comic?
    a. Anyone (rec)

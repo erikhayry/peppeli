@@ -62,7 +62,7 @@ report_rejected() {
 	{
 		echo "### Pipeline: could not merge \`$base\` into PR #$pr"
 		echo
-		echo "The merge was clean, but the push to \`$branch\` was rejected. The usual cause is a workflow file that changed on \`$base\`: the pipeline's token may not push those. A human needs to run:"
+		echo "The merge was clean, but the push to \`$branch\` was rejected. The usual cause is a workflow file that changed on \`$base\`: the pipeline's token may not push those. $(mention)A human needs to run:"
 		echo
 		echo '```sh'
 		echo "git fetch origin && git switch $branch && git pull && git merge origin/$base && git push"

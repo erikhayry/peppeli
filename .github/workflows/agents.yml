@@ -52,6 +52,7 @@ jobs:
       marketplaces: ${{ steps.setup.outputs.marketplaces }}
       plugins: ${{ steps.setup.outputs.plugins }}
       allowed_bots: ${{ steps.setup.outputs.allowed_bots }}
+      mention: ${{ steps.setup.outputs.mention }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -84,6 +85,8 @@ jobs:
             # The approver App merges PRs, and the merge starts the tech lead's reconcile.
             approver=$(p config approve.bot)
             echo "allowed_bots=claude[bot],github-actions[bot]${approver:+,$approver}"
+            # `notify`: who a comment that needs a human mentions, so they get a notification.
+            echo "mention=$(p config notify | sed -n 's/^\(.\)/@\1/p' | paste -sd' ' -)"
             # claude-code-action takes newline-separated lists.
             echo 'marketplaces<<EOF'
             p config plugins.marketplaces
@@ -422,6 +425,7 @@ jobs:
           EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          MENTION: ${{ needs.route.outputs.mention }}
         run: |
           set -euo pipefail
           marker="### Pipeline: \`/$SKILL\` ended without handing off"
@@ -453,7 +457,7 @@ jobs:
             if [[ "$earlier" -eq 0 ]]; then
               printf 'Retrying `/%s` once.\n' "$SKILL"
             else
-              printf 'It stopped silently twice, so the issue is **blocked**. A human needs to decide: allow the tool, do that step by hand (e.g. files under `.claude/` or `.github/workflows/`), or change the ticket. Then move the label back.\n'
+              printf '%sIt stopped silently twice, so the issue is **blocked**. A human needs to decide: allow the tool, do that step by hand (e.g. files under `.claude/` or `.github/workflows/`), or change the ticket. Then move the label back.\n' "${MENTION:+$MENTION }"
             fi
           } > "$RUNNER_TEMP/handoff.md"
           if [[ "$earlier" -eq 0 ]]; then
@@ -619,10 +623,11 @@ jobs:
           ISSUE: ${{ needs.route.outputs.issue }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SKILL: ${{ needs.route.outputs.skill }}
+          MENTION: ${{ needs.route.outputs.mention }}
         run: |
           for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
             gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
           done
           gh issue edit "$ISSUE" --add-label status:blocked
-          printf '### Pipeline: `/%s` failed\n\nThe agent run failed or hit its turn/time limit: %s\n\nA human needs to check the run, fix the cause, and put the issue back on the right `status:*` label.\n' "$SKILL" "$RUN_URL" > "$RUNNER_TEMP/blocked.md"
+          printf '### Pipeline: `/%s` failed\n\nThe agent run failed or hit its turn/time limit: %s\n\n%sA human needs to check the run, fix the cause, and put the issue back on the right `status:*` label.\n' "$SKILL" "$RUN_URL" "${MENTION:+$MENTION }" > "$RUNNER_TEMP/blocked.md"
           gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md"

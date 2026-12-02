@@ -62,7 +62,7 @@ sonar() {
 		jq -r '(.hotspots // [])[] | "- `\(.component | sub("^[^:]*:"; ""))`:\(.line // "-") \(.ruleKey): \(.message)"'
 	echo
 	if [[ "$rounds" -ge "$max_rounds" ]]; then
-		echo "This failed $rounds times already, so the issue is **blocked**: a human needs to look at the findings (fix, or mark them in SonarCloud)."
+		echo "$(mention)This failed $rounds times already, so the issue is **blocked**: a human needs to look at the findings (fix, or mark them in SonarCloud)."
 	else
 		echo 'Developer: fix each finding on the branch (or explain in your comment why it is a false positive), then hand off to review as usual. The reviewer updates the existing PR.'
 	fi

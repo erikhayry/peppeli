@@ -23,5 +23,8 @@
 		"humanPaths": [
 			"*/__screenshots__/*.png"
 		]
-	}
+	},
+	"notify": [
+		"owner"
+	]
 }
