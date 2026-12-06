@@ -53,6 +53,7 @@ jobs:
       plugins: ${{ steps.setup.outputs.plugins }}
       allowed_bots: ${{ steps.setup.outputs.allowed_bots }}
       mention: ${{ steps.setup.outputs.mention }}
+      timeout: ${{ steps.setup.outputs.timeout }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,6 +82,7 @@ jobs:
             echo "container=$(p config container)"
             echo "node=$(p config setup.node)"
             echo "pnpm=$(p config setup.pnpm)"
+            echo "timeout=$(p config agentTimeout)"
             echo "env=$(p config env | tr -d '\n')"
             # The approver App merges PRs, and the merge starts the tech lead's reconcile.
             approver=$(p config approve.bot)
@@ -228,7 +230,9 @@ jobs:
       group: agent-${{ needs.route.outputs.issue || needs.route.outputs.target }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # audit (up to 100 turns) plus /automate
+    # `agentTimeout` (default 60: an audit of up to 100 turns plus /automate). A run
+    # that hits it ends as cancelled, not failed; `block` handles both.
+    timeout-minutes: ${{ fromJSON(needs.route.outputs.timeout || '60') }}
     # The project's image (`container`), e.g. the one its CI renders screenshots in;
     # empty runs on the plain runner.
     container: ${{ needs.route.outputs.container }}
@@ -622,9 +626,15 @@ jobs:
 
   # Runs on the plain runner (gh is preinstalled) so it works even if the
   # container or the agent setup fails.
+  # A run that hits timeout-minutes ends as `cancelled`, which failure() misses: the
+  # issue kept its label with no agent on it. A run GitHub drops from the agent
+  # queue before it starts is cancelled too, but has no cost row, since only a
+  # started agent records one; that one must not block.
   block:
     needs: [route, agent]
-    if: failure() && needs.route.outputs.issue != ''
+    if: >-
+      always() && needs.route.outputs.issue != '' &&
+      (failure() || (needs.agent.result == 'cancelled' && needs.agent.outputs.cost_row != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -639,10 +649,17 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SKILL: ${{ needs.route.outputs.skill }}
           MENTION: ${{ needs.route.outputs.mention }}
+          RESULT: ${{ needs.agent.result }}
+          TIMEOUT: ${{ needs.route.outputs.timeout }}
         run: |
           for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
             gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
           done
           gh issue edit "$ISSUE" --add-label status:blocked
-          printf '### Pipeline: `/%s` failed\n\nThe agent run failed or hit its turn/time limit: %s\n\n%sA human needs to check the run, fix the cause, and put the issue back on the right `status:*` label.\n' "$SKILL" "$RUN_URL" "${MENTION:+$MENTION }" > "$RUNNER_TEMP/blocked.md"
+          if [[ $RESULT == cancelled ]]; then
+            reason="The agent run was stopped, most likely at its ${TIMEOUT:-60}-minute limit (\`agentTimeout\`)"
+          else
+            reason='The agent run failed or hit its turn limit'
+          fi
+          printf '### Pipeline: `/%s` failed\n\n%s: %s\n\n%sA human needs to check the run, fix the cause, and put the issue back on the right `status:*` label.\n' "$SKILL" "$reason" "$RUN_URL" "${MENTION:+$MENTION }" > "$RUNNER_TEMP/blocked.md"
           gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/blocked.md"

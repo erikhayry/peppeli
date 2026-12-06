@@ -45,6 +45,10 @@
 			"type": "number",
 			"default": 5
 		},
+		"agentTimeout": {
+			"type": "number",
+			"default": 60
+		},
 		"notify": {
 			"type": "array",
 			"items": {
