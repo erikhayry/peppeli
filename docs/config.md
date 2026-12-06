@@ -13,6 +13,7 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `workflows.agents`          | `agents.yml`            | The caller of the agents workflow                                           |
 | `workflows.regenerate`      | `regenerate.yml`        | The caller of the regenerate workflow                                       |
 | `wipLimit`                  | `5`                     | Issues in progress at once; more wait with the `queued` label               |
+| `agentTimeout`              | `60`                    | Minutes an agent job may run; a run that hits it blocks its issue           |
 | `notify`                    | `[]`                    | Logins (or `org/team`) mentioned whenever a human must act, so they get a notification |
 | `rules`                     | `docs/rules`            | The project's rules; every role reads them, and `pipeline.md` per role      |
 | `requirements`              | see below               | Scenarios in feature files plus an optional Markdown ledger, or `false`     |
