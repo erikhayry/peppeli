@@ -30,6 +30,10 @@ For a ticket being planned: comment on the issue with
 
 ## reconcile <pr>
 
+On GitHub this runs only when a merged PR has something to reconcile: the project
+still has a Markdown ledger, a human commented on the PR, or triage marked a change
+"Missed by review: yes" (`scripts/reconcile-gate.mjs`).
+
 After a pipeline PR merges, read its diff (`gh pr diff <pr>`) and check:
 
 - new or changed scenarios match what was built,

@@ -31,6 +31,7 @@ run bash scripts/check-bounce-fixtures.sh
 run bash scripts/check-sync-branches.sh
 run bash scripts/check-main-health.sh
 run bash scripts/check-wip-script.sh
+run bash scripts/check-reconcile-gate.sh
 run bash scripts/check-agent-commits-cases.sh
 run bash scripts/check-config.sh
 run bash scripts/check-requirements-cases.sh

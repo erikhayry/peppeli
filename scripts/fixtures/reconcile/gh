@@ -1,0 +1,28 @@
+// Stub for `gh api`, used by scripts/check-reconcile-gate.sh (erikhayry/tusch#601).
+// Serves JSON from STUB_DIR: the path with its query dropped and `/` turned into
+// `_` names the file (repos_o_r_pulls_7.json). A missing file is GitHub's 404,
+// and `--slurp` wraps the response in a list of one page, as gh does.
+// No file extension on purpose: knip would flag a .mjs fixture as an unused file.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+if (args[0] !== 'api') {
+	console.error(`gh stub: unsupported command: ${args.join(' ')}`);
+	process.exit(1);
+}
+if (process.env.STUB_FAIL) {
+	console.error('gh stub: HTTP 502');
+	process.exit(1);
+}
+const path = args.find((arg, i) => i > 0 && !arg.startsWith('--'));
+const file = join(process.env.STUB_DIR, `${path.split('?')[0].replaceAll('/', '_')}.json`);
+if (!existsSync(file)) {
+	console.error('gh stub: HTTP 404: Not Found');
+	process.exit(1);
+}
+if (args.includes('--silent')) {
+	process.exit(0);
+}
+const body = JSON.parse(readFileSync(file, 'utf8'));
+process.stdout.write(JSON.stringify(args.includes('--slurp') ? [body] : body));
