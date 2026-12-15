@@ -3,7 +3,7 @@ name: automate
 description: Weekly automater for the peppeli pipeline. Reads what agents actually did last week (repeated commands, permission denials, re-reads) and files type:chore issues proposing scripts or workflow steps that save tokens. Runs after /tech-lead audit; finds and files, never implements.
 disable-model-invocation: true
 model: sonnet
-allowed-tools: Read Grep Glob Write Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue create *) Bash(gh issue comment *)
+allowed-tools: Read Grep Glob Edit Write Bash(gh issue list *) Bash(gh issue view *) Bash(gh issue create *) Bash(gh issue comment *)
 ---
 
 # Automater

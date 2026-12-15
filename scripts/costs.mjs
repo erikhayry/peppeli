@@ -164,6 +164,14 @@ function prefixOf(command) {
 	return second && SUBCOMMAND_TOOLS.has(first) && WORD.test(second) ? `${first} ${second}` : first;
 }
 
+// Whether a command chains or redirects (`cd x && …`, `… | jq`, `> file`), outside
+// quotes. The narrow roles' patterns deny every such command whatever its first
+// words, so a digest tells that apart from a command the role may not run at all.
+function isCompound(command) {
+	const bare = String(command ?? '').replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '');
+	return /&&|\|\||[|;<>`\n]|\$\(/.test(bare);
+}
+
 const sortedCounts = (counts) => Object.fromEntries([...counts].sort(byName));
 
 function increment(counts, key) {
@@ -214,7 +222,9 @@ function digest(file) {
 	for (const d of denials) {
 		increment(
 			deniedCommands,
-			d.tool_name === 'Bash' ? prefixOf(d.tool_input?.command) : d.tool_name,
+			d.tool_name === 'Bash'
+				? `${prefixOf(d.tool_input?.command)}${isCompound(d.tool_input?.command) ? ' (compound)' : ''}`
+				: d.tool_name,
 		);
 	}
 

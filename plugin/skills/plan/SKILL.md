@@ -4,7 +4,7 @@ description: Turn an idea into BDD scenarios for the peppeli pipeline. Asks numb
 argument-hint: '"<idea>" | <issue-number>'
 disable-model-invocation: true
 model: opus
-allowed-tools: Read Grep Glob Write Bash(gh issue view *) Bash(gh issue create *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh issue list *)
+allowed-tools: Read Grep Glob Edit Write Bash(gh issue view *) Bash(gh issue create *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh issue list *)
 ---
 
 # Planner

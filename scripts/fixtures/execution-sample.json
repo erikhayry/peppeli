@@ -111,6 +111,11 @@
 				"tool_name": "Bash",
 				"tool_use_id": "t6",
 				"tool_input": { "command": "gh issue comment 84 --body \"BODY-MUST-NOT-LEAK\"" }
+			},
+			{
+				"tool_name": "Bash",
+				"tool_use_id": "t9",
+				"tool_input": { "command": "cd /repo && gh issue list --search \"SEARCH | MUST-NOT-LEAK\" | head -5" }
 			}
 		]
 	}

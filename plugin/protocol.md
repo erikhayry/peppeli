@@ -185,10 +185,17 @@ the project's `tools` for the shell roles):
   **one plain command per Bash call**, with no `&&`, `;`, pipes, `$(…)`, heredocs,
   `sleep` or loops; those don't match the patterns and get denied. They also
   inspect files with Read, Glob and Grep, not `ls`, `cat` or `find`, and read
-  `peppeli.config.json` with Read.
+  `peppeli.config.json` with Read. Filter `gh` output with its own `--jq`
+  (`gh issue view 42 --json labels --jq '.labels[].name'`), not `| jq` or
+  `| head`, and never redirect it (`> file`).
 
 A shell doesn't change what a role may do. For every role:
 
+- **Never `cd`.** Every run starts in the repository's root, so name paths from
+  there (`src/app.css`) or absolute, and point tools at a folder instead of
+  moving into it: `git -C <dir>`, `pnpm --dir <dir>`, `grep -r … <dir>`. `cd x && …`
+  was the most-denied command in the narrow roles (63 times in a week), and in a
+  shell role a `cd` carries over to the next call and runs it in the wrong folder.
 - **Multi-line text goes into a file.** Write comment and PR bodies to
   `.agent-tmp/<name>.md` (gitignored), then pass the file:
   `gh issue comment <n> --body-file .agent-tmp/comment.md`. The Write tool
@@ -197,7 +204,9 @@ A shell doesn't change what a role may do. For every role:
   no Edit on purpose and doesn't change code through the shell either.
 - Never change `.github/`, `.claude/` or `peppeli.config.json` (see "Workflow and
   agent files"), never force-push or rewrite history, and never read or print
-  tokens or other secrets from the environment.
+  tokens or other secrets from the environment. A denied Edit or Write on one of
+  them is final: don't retry it another way, but follow "Workflow and agent
+  files".
 - Snapshot baselines (screenshots): run `commands.updateSnapshots` when the
   project has one, and follow the project's rules for them. Don't download or
   copy baselines by hand.

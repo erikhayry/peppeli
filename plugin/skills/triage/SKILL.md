@@ -4,7 +4,7 @@ description: Routes human feedback on a peppeli pipeline PR. For an issue labell
 argument-hint: <issue-number>
 disable-model-invocation: true
 model: sonnet
-allowed-tools: Read Grep Glob Write Bash(gh issue view *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh issue create *) Bash(gh pr view *) Bash(gh pr list *) Bash(gh api *)
+allowed-tools: Read Grep Glob Edit Write Bash(gh issue view *) Bash(gh issue edit *) Bash(gh issue comment *) Bash(gh issue create *) Bash(gh pr view *) Bash(gh pr list *) Bash(gh api *)
 ---
 
 # Triage
