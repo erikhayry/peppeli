@@ -6,8 +6,9 @@
   "model": "claude-sonnet-5-5",
   "turns": 4,
   "cost_usd": 0.1234,
-  "permission_denials_count": 1,
+  "permission_denials_count": 2,
   "permission_denials": {
+    "cd (compound)": 1,
     "gh issue": 1
   },
   "tool_calls": {
