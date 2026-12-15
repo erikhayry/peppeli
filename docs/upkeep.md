@@ -57,13 +57,18 @@ the approval, and the next run approves the new commit once its checks pass.
 | Add `type:bug` to an issue that has no `status:*` label yet                | `/peppeli:plan <n>` (the workflow adds `status:idea`)      |
 | Add `status:needs-tests` (or a skill hands off to it)                      | `/test`, skipping planning and approval                    |
 | Comment or review on a pipeline PR while it is `reviewed` or `needs-human` | `/peppeli:triage <n>`                                      |
-| Merge a pipeline PR (branch `issue-<n>-…`)                                 | `/peppeli:tech-lead reconcile <pr>`                        |
+| Merge a pipeline PR (branch `issue-<n>-…`)                                 | `/peppeli:tech-lead reconcile <pr>`, when needed (below)   |
 | Nothing: Mondays 06:00 UTC, or dispatch Agents with `audit` ticked         | `/peppeli:tech-lead audit`, then `/peppeli:automate`       |
 
 - One agent runs per issue at a time. A failed or timed-out run sets
   `status:blocked` and links the run. A run that ends without its hand-off comment
   is retried once, then blocked.
 - Bots never start a stage, so follow-up issues agents file wait for you.
+- **Reconcile only when needed** (`scripts/reconcile-gate.mjs`): it runs when the
+  project still has a Markdown ledger, when a human commented on the merged PR, or
+  when triage marked a change on its issue "Missed by review: yes". Otherwise the
+  requirements are scenarios CI just ran, and the weekly audit checks their
+  wording, so no agent starts.
 - **Bookkeeping:** every run appends a row to `costs.csv` on the `bookkeeping`
   branch and updates one "Cost so far" comment on the issue (an API-price
   estimate). `trust.csv` there measures how often the planner's suggestions are

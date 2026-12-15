@@ -39,6 +39,7 @@ jobs:
       target: ${{ steps.route.outputs.target }}
       issue: ${{ steps.route.outputs.issue }}
       queued: ${{ steps.route.outputs.queued }}
+      trust_pr: ${{ steps.route.outputs.trust_pr }}
       turns: ${{ steps.route.outputs.turns }}
       model: ${{ steps.route.outputs.model }}
       tools: ${{ steps.route.outputs.tools }}
@@ -117,7 +118,7 @@ jobs:
           DISPATCH_AUDIT: ${{ github.event.inputs.audit }}
         run: |
           set -euo pipefail
-          skill='' ; target='' ; queued=''
+          skill='' ; target='' ; queued='' ; trust_pr=''
 
           issue_has_label() {
             local number=$1 label=$2
@@ -171,7 +172,12 @@ jobs:
               fi ;;
             pull_request)
               if [ "$MERGED" = true ] && [ -n "$(issue_from_ref "$HEAD_REF")" ]; then
-                skill=tech-lead; target="reconcile $PR"
+                # trust.csv measures every merged pipeline PR, reconciled or not (bookkeep).
+                trust_pr=$PR
+                # An agent only when there is something to reconcile (scripts/reconcile-gate.mjs).
+                if node peppeli/scripts/reconcile-gate.mjs "$PR"; then
+                  skill=tech-lead; target="reconcile $PR"
+                fi
               fi ;;
             schedule)
               # The caller's only schedule is the weekly audit.
@@ -215,6 +221,7 @@ jobs:
             echo "target=$target"
             echo "issue=$(printf '%s' "$target" | grep -Eo '^[0-9]+' || true)"
             echo "queued=$queued"
+            echo "trust_pr=$trust_pr"
           } >> "$GITHUB_OUTPUT"
 
   agent:
@@ -495,7 +502,8 @@ jobs:
   # keeps one "Cost so far" comment on the issue up to date.
   bookkeep:
     needs: [route, agent]
-    if: always() && needs.agent.outputs.cost_row != ''
+    # A merged PR whose reconcile the gate skipped still gets its trust.csv row.
+    if: always() && (needs.agent.outputs.cost_row != '' || needs.route.outputs.trust_pr != '')
     concurrency:
       group: agent-bookkeeping
       cancel-in-progress: false
@@ -523,6 +531,7 @@ jobs:
           persist-credentials: false
 
       - name: Append to costs.csv
+        if: needs.agent.outputs.cost_row != ''
         env:
           ROW: ${{ needs.agent.outputs.cost_row }}
           ROW_AUTOMATE: ${{ needs.agent.outputs.cost_row_automate }}
@@ -561,8 +570,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SKILL: ${{ needs.route.outputs.skill }}
-          TARGET: ${{ needs.route.outputs.target }}
           ISSUE: ${{ needs.route.outputs.issue }}
+          TRUST_PR: ${{ needs.route.outputs.trust_pr }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -570,11 +579,11 @@ jobs:
           ROW=''
           if [[ "$SKILL" == plan && -n "$ISSUE" ]]; then
             ROW=$($trust plan "$ISSUE")
-          elif [[ "$TARGET" == "reconcile "* ]]; then
-            ROW=$($trust pr "${TARGET#reconcile }")
+          elif [[ -n "$TRUST_PR" ]]; then
+            ROW=$($trust pr "$TRUST_PR")
           fi
           if [[ -z "$ROW" ]]; then exit 0; fi
-          cd main  # the previous step left the bookkeeping branch checked out
+          cd main  # on the bookkeeping branch after the costs step, or the default branch if it skipped
           git fetch -q origin bookkeeping
           git reset -q --hard FETCH_HEAD
           for attempt in 1 2 3; do
@@ -590,7 +599,7 @@ jobs:
           exit 1
 
       - name: Update the Cost so far comment
-        if: needs.route.outputs.issue != ''
+        if: needs.route.outputs.issue != '' && needs.agent.outputs.cost_row != ''
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ needs.route.outputs.issue }}
