@@ -161,10 +161,15 @@ hand_to_human() {
 }
 
 approve() {
-	local issue=$1 pr=$2 sha=$3 json=$4
+	local issue=$1 pr=$2 sha=$3 json=$4 draft=${5:-}
 	if already_approved "$pr" "$sha"; then
 		echo "PR #$pr: $sha is approved already."
 		return
+	fi
+	# /develop opens the PR as a draft and the reviewer marks it ready. One it left a
+	# draft can't auto-merge.
+	if [[ $draft == true ]]; then
+		bounce_gh pr ready "$pr"
 	fi
 	GH_TOKEN=$approver_token bounce_gh api "repos/$GH_REPO/pulls/$pr/reviews" -f event=APPROVE -f commit_id="$sha" \
 		-f body="Checks pass, the review is clean and nothing needs a human. $approved_marker$sha -->"
@@ -185,7 +190,7 @@ approve() {
 	fi
 }
 
-while IFS=$'\t' read -r pr branch sha; do
+while IFS=$'\t' read -r pr branch sha draft; do
 	if [[ ! $branch =~ ^issue-([0-9]+)- ]]; then
 		continue
 	fi
@@ -245,10 +250,10 @@ while IFS=$'\t' read -r pr branch sha; do
 		hand_to_human "$issue" "$pr" "${reasons[@]}"
 	else
 		echo "PR #$pr: clean on $sha."
-		approve "$issue" "$pr" "$sha" "$json"
+		approve "$issue" "$pr" "$sha" "$json" "$draft"
 	fi
-done < <(from_fixture_or prs.json gh pr list --state open --limit 500 --json number,headRefName,headRefOid,isCrossRepository | node -e '
+done < <(from_fixture_or prs.json gh pr list --state open --limit 500 --json number,headRefName,headRefOid,isCrossRepository,isDraft | node -e '
 	const prs = JSON.parse(require("fs").readFileSync(0, "utf8"));
 	// A fork may name its branch issue-<n>-… too; only branches of this repo are pipeline PRs.
-	for (const p of prs) if (!p.isCrossRepository) console.log([p.number, p.headRefName, p.headRefOid].join("\t"));
+	for (const p of prs) if (!p.isCrossRepository) console.log([p.number, p.headRefName, p.headRefOid, p.isDraft === true].join("\t"));
 ')

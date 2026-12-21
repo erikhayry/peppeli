@@ -60,6 +60,10 @@ the approval, and the next run approves the new commit once its checks pass.
 | Merge a pipeline PR (branch `issue-<n>-…`)                                 | `/peppeli:tech-lead reconcile <pr>`, when needed (below)   |
 | Nothing: Mondays 06:00 UTC, or dispatch Agents with `audit` ticked         | `/peppeli:tech-lead audit`                                 |
 
+- `/develop` opens a draft PR with its first push, so CI tests the branch while the
+  developer and the reviewer work, and the reviewer reads its result. The reviewer
+  marks the PR ready. The upkeep above leaves a PR alone until its issue is
+  `status:reviewed`; the approver marks a draft ready before it approves.
 - One agent runs per issue at a time. A failed or timed-out run sets
   `status:blocked` and links the run. A run that ends without its hand-off comment
   is retried once, then blocked.
