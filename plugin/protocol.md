@@ -43,7 +43,7 @@ act:
 
 ```
 status:idea → /plan → status:needs-approval → you: status:approved → /test
-  → status:needs-dev → /develop → status:needs-review → /reviewer → PR + status:reviewed
+  → status:needs-dev → /develop → draft PR + status:needs-review → /reviewer → PR ready + status:reviewed
   → approver: approves, auto-merge   or   status:needs-human → you
 ```
 

@@ -59,7 +59,18 @@ generated files), so what reaches you needs a decision:
 ## 3. Verify
 
 First commit and push what you have (`Refs #$0`): on GitHub a run that stops
-loses everything that isn't pushed. Run every command in the foreground with a
+loses everything that isn't pushed.
+
+Then make sure the branch has a PR, so CI tests every push while you and the
+reviewer work, on its own runners: `gh pr list --head <branch> --state open`. If
+there is none, open a draft (the reviewer writes its description and marks it
+ready):
+
+```sh
+gh pr create --draft --base <default branch> --head <branch> --title "<ticket title>" --body "Refs #$0. Draft: in development."
+```
+
+Run every command in the foreground with a
 600000 ms timeout, never in the background: nothing wakes you to read its result.
 
 Run the new tests with `commands.testOne` and each test's title (they must pass
@@ -87,4 +98,5 @@ and say so in your comment.
 Commit (`Refs #$0`, explaining why in the body), then `git push`. Comment with
 the protocol format (short: protocol, "Comments"): files changed, one line on
 why, checks in one line, snapshots updated (yes/no). Then move
-`status:needs-dev` → `status:needs-review`. Don't open the PR; the reviewer does.
+`status:needs-dev` → `status:needs-review`. Leave the PR a draft; the reviewer
+marks it ready.

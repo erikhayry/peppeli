@@ -84,15 +84,26 @@ anything still running in the background is lost. So:
   approver approves only a commit whose checks passed, and a failed required check
   goes back to `/develop` with its failures. Running them here only repeats that,
   for minutes of a run. (A project whose `pipeline.md` says to run them wins.)
+- **CI:** the developer opened a draft PR, so CI may have a result already. Run
+  `gh pr checks <pr>` once (find the PR with `gh pr list --head <branch>`); never
+  wait for it. A check that failed on the newest commit is blocking: name it and
+  its failed step or test. "Pending" is not a finding.
 
 ## 3. Decide
 
-- **Blocking issues:** don't open a PR. Comment with the protocol format (short:
+- **Blocking issues:** don't open a PR, and leave a draft PR a draft. Comment with the protocol format (short:
   protocol, "Comments"), one line per blocking item with file and line, and move
   the issue back to `status:needs-dev`, or to `status:needs-tests` if the tests are
   what's wrong.
 - **Otherwise:** write the PR body with the Write tool to `.agent-tmp/pr-$0.md`
-  (lean: protocol, "Writing"), then open the PR:
+  (lean: protocol, "Writing"). The developer's draft PR gets it and is marked ready:
+
+  ```sh
+  gh pr edit <pr> --body-file .agent-tmp/pr-$0.md
+  gh pr ready <pr>
+  ```
+
+  If the branch has no PR, open one:
 
   ```sh
   gh pr create --base <default branch> --head <branch> --title "<ticket title>" --body-file .agent-tmp/pr-$0.md
@@ -107,14 +118,13 @@ anything still running in the background is lost. So:
   closely is a note. First get the commit with
   `git rev-parse HEAD`, then, for each note:
   `gh api repos/{owner}/{repo}/pulls/<pr>/comments -f body=… -f path=… -F line=… -f commit_id=<sha> -f side=RIGHT`.
-  Run `gh pr checks <pr>` once. If a check already failed, say which in your
-  comment; if they're still running, say "CI pending" (don't wait for them).
-  Then comment on the issue with the PR link. End the comment with one hidden
+  If the checks are still running, say "CI pending" in your comment (don't wait
+  for them). Then comment on the issue with the PR link. End the comment with one hidden
   line, `<!-- review-notes: <n> -->`, where `<n>` is how many notes you posted
   (0 when none): with any notes, the approver hands the PR to the human. Move
   `status:needs-review` → `status:reviewed`.
 
-- **Re-review** (the PR already exists; find it with `gh pr list --head <branch>`):
+- **Re-review** (the PR exists and is not a draft: you marked it ready before):
   don't create a new PR. Update its body with
   `gh pr edit <pr> --body-file .agent-tmp/pr-$0.md`.
   - **Back from a pipeline bounce** (CI, SonarCloud or a merge conflict): comment
