@@ -1,0 +1,9 @@
+{
+	"attempt": 1,
+	"createdAt": "2026-01-01T10:00:00Z",
+	"jobs": [
+		{ "name": "checks", "conclusion": "success", "startedAt": "2026-01-01T10:00:20Z", "completedAt": "2026-01-01T10:03:20Z" },
+		{ "name": "e2e (1)", "conclusion": "success", "startedAt": "2026-01-01T10:00:30Z", "completedAt": "2026-01-01T10:09:30Z" },
+		{ "name": "screenshots", "conclusion": "skipped", "startedAt": "2026-01-01T10:00:30Z", "completedAt": "2026-01-01T10:00:30Z" }
+	]
+}

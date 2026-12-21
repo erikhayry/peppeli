@@ -36,7 +36,7 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `plugins.marketplaces`      | `[]`                    | Claude Code plugin marketplaces (git URLs) for agent runs                   |
 | `plugins.enabled`           | `[]`                    | Plugins to enable from them, `name@marketplace`                             |
 | `tools`                     | `[]`                    | Extra tools for `/test`, `/develop` and `/reviewer` (e.g. MCP tools)        |
-| `roles.<role>.model`        | see `lib/roles.mjs`     | Model per role; roles: plan, test, develop, reviewer, triage, tech-lead, audit, automate |
+| `roles.<role>.model`        | see `lib/roles.mjs`     | Model per role; roles: plan, test, develop, reviewer, triage, tech-lead, audit |
 | `roles.<role>.turns`        | see `lib/roles.mjs`     | Turn cap per role                                                           |
 | `merge.json`                | `[]`                    | Flat JSON maps merged per key when the pipeline merges the default branch   |
 | `merge.union`               | `[]`                    | Files where both sides' lines are kept (e.g. the ledger)                    |

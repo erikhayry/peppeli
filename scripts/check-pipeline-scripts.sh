@@ -25,7 +25,17 @@ actions() {
 	node scripts/costs.mjs actions scripts/fixtures/digests | diff -u scripts/fixtures/actions-expected.md -
 }
 
+lifecycle() {
+	local dir=scripts/fixtures/lifecycle
+	{
+		NOW=2026-01-03T00:00:00Z node scripts/lifecycle.mjs issue "$dir/timelines/12.json" "$dir/costs.csv" 12
+		NOW=2026-01-03T00:00:00Z node scripts/lifecycle.mjs summary "$dir/timelines" "$dir/costs.csv"
+		node scripts/lifecycle.mjs ci "$dir/runs.json" "$dir/jobs"
+	} | diff -u "$dir/expected.md" -
+}
+
 run digest
+run lifecycle
 run actions
 run bash scripts/check-bounce-fixtures.sh
 run bash scripts/check-sync-branches.sh

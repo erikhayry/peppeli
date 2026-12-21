@@ -78,8 +78,12 @@ anything still running in the background is lost. So:
   - third-party actions are pinned by SHA
   - plus the project's own security items in its rules
     Use the built-in security review on the diff if it's available to you.
-- **Checks:** run each command in `commands.checks` and `commands.test`, each as
-  its own command.
+- **Checks:** run each of the ticket's scenarios with `commands.testOne` and its
+  title; they must pass. Don't run `commands.checks` or `commands.test`: the
+  developer ran them before handing off, CI runs them on the PR you open, the
+  approver approves only a commit whose checks passed, and a failed required check
+  goes back to `/develop` with its failures. Running them here only repeats that,
+  for minutes of a run. (A project whose `pipeline.md` says to run them wins.)
 
 ## 3. Decide
 

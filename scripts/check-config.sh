@@ -64,7 +64,7 @@ export PEPPELI_CONFIG=$work/bad.json
 expect invalid "$work/bad.json:
   wipLimit: expected a number
   comands: unknown key
-  roles.deploy: unknown role (one of plan, test, develop, reviewer, triage, tech-lead, audit, automate)" peppeli config check
+  roles.deploy: unknown role (one of plan, test, develop, reviewer, triage, tech-lead, audit)" peppeli config check
 echo '{ "approve": { "mergeMethod": "fast-forward" } }' > "$work/method.json"
 expect bad-merge-method "$work/method.json:
   approve.mergeMethod: one of merge, squash, rebase" bash -c "PEPPELI_CONFIG='$work/method.json' node '$root/bin/peppeli.mjs' config check"

@@ -13,7 +13,7 @@ const ROLE = {
 	additionalProperties: false,
 	properties: { model: { type: 'string' }, turns: { type: 'integer', minimum: 1 } },
 };
-const ROLES = ['plan', 'test', 'develop', 'reviewer', 'triage', 'tech-lead', 'audit', 'automate'];
+const ROLES = ['plan', 'test', 'develop', 'reviewer', 'triage', 'tech-lead', 'audit'];
 
 function schemaOf(value, path) {
 	if (path === 'roles') {

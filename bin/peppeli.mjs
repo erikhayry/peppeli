@@ -19,6 +19,7 @@ const SCRIPTS = {
 	'ci-failures': ['ci-failures.mjs', "List failed tests from Playwright's JSON report as Markdown"],
 	costs: ['costs.mjs', 'Agent run costs (row, digest, summary, actions, …)'],
 	trust: ['trust.mjs', 'Trust measurements (plan, pr, summary)'],
+	lifecycle: ['lifecycle.mjs', 'Where issues spend their time (issue, summary, ci)'],
 	'sync-labels': ['sync-labels.mjs', "Create or update the pipeline's labels"],
 	'merge-json': ['merge-json.mjs', 'Git merge driver for flat JSON maps'],
 	'self-check': ['check-pipeline-scripts.sh', "Run the pipeline scripts' own checks (peppeli only)"],

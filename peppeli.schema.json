@@ -291,19 +291,6 @@
 							"minimum": 1
 						}
 					}
-				},
-				"automate": {
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"model": {
-							"type": "string"
-						},
-						"turns": {
-							"type": "integer",
-							"minimum": 1
-						}
-					}
 				}
 			}
 		},

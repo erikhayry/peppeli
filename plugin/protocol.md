@@ -1,8 +1,8 @@
 # Agent protocol
 
 Shared rules for peppeli's role skills (`/peppeli:plan`, `/peppeli:test`,
-`/peppeli:develop`, `/peppeli:reviewer`, `/peppeli:triage`, `/peppeli:tech-lead`,
-`/peppeli:automate`). They apply both locally and on GitHub. Below, `/plan` means
+`/peppeli:develop`, `/peppeli:reviewer`, `/peppeli:triage` and `/peppeli:tech-lead`).
+They apply both locally and on GitHub. Below, `/plan` means
 `/peppeli:plan`, and so on.
 
 ## The project
@@ -56,7 +56,6 @@ status:idea → /plan → status:needs-approval → you: status:approved → /te
 | approver     | `status:reviewed` (a script, no AI)            | approves and turns on auto-merge, or `status:needs-human` with the reasons   |
 | `/triage`    | `status:needs-human` or `status:reviewed`      | `status:needs-dev`, `status:needs-tests`, `status:needs-human`, or unchanged |
 | `/tech-lead` | any (it doesn't move issues)                   | none                                                                         |
-| `/automate`  | none (weekly, after the audit)                 | none; files `type:chore` issues, never moves labels                          |
 
 `status:needs-tests` is for work sent back to the tester, and for a human who
 skips planning (a bug with clear steps). The approver is `approve.sh` in the
@@ -86,9 +85,9 @@ Two readers, two styles:
 - **Anything a human reads** is lean: issue and PR comments, questions, tickets,
   scenarios, PR bodies, changelog entries, docs. Follow the rules under
   "Comments" below.
-- **Text only agents read** (prompts, hidden markers, notes for the next role in
-  `.agent-tmp/`) is written for the agent: complete, explicit and structured,
-  with paths, ids and commands. Don't drop a fact to save a line.
+- **Text only agents read** (prompts, hidden markers, the hand-off note under
+  "Comments") is written for the agent: complete, explicit and structured, with
+  paths, ids and commands. Don't drop a fact to save a line.
 
 ## Comments
 
@@ -133,6 +132,25 @@ Rules (adapted from [i-have-adhd](https://github.com/ayghri/i-have-adhd)):
     line per criterion, and no copy of what a test or the code already says.
 
 When a role blocks, the first line is the decision a human must make.
+
+**Hand-off note.** Every run on GitHub starts on a new machine with a new
+conversation: `.agent-tmp/`, and anything else that isn't pushed or commented, is
+gone. The next agent gets the ticket, the branch and the last four comments. So
+what it needs and can't read from the diff goes at the end of your comment, in a
+collapsed block that doesn't count towards the limit above:
+
+```md
+<details><summary>For the next agent</summary>
+
+- Tried: <what failed and why, so it isn't tried again>
+- Start at: <path:line>
+- Run: <the one command that shows the problem>
+
+</details>
+```
+
+At most 15 lines. Write it when you send an issue back, block, or hand off with
+something unfinished or surprising; leave it out when the diff says it all.
 
 ## Questions to a human
 
@@ -180,7 +198,7 @@ the project's `tools` for the shell roles):
   the project's tooling, and narrow patterns denied every compound command
   (`a && b | tail`), which was the most common reason a run stopped without
   handing off. Pipes, `&&` and `$(…)` are fine for these roles.
-- **`/plan`, `/triage`, `/tech-lead` and `/automate` keep narrow patterns**
+- **`/plan`, `/triage` and `/tech-lead` keep narrow patterns**
   (e.g. `Bash(gh issue comment *)`): they only read and comment. For them it is
   **one plain command per Bash call**, with no `&&`, `;`, pipes, `$(…)`, heredocs,
   `sleep` or loops; those don't match the patterns and get denied. They also
@@ -226,7 +244,7 @@ A shell doesn't change what a role may do. For every role:
 ## Checks
 
 Before pushing, run each command in `commands.checks`, then `commands.test`, each
-as its own command. Report results honestly in your comment: what ran, what
+as its own command (the reviewer runs only the ticket's scenarios; see `/reviewer`). Report results honestly in your comment: what ran, what
 passed, what didn't. When requirements are on, `peppeli check-requirements` is
 one of them if the project hasn't listed it already; when the changelog is on, so
 is `peppeli changelog check`.
@@ -242,7 +260,6 @@ cost (`costs.csv`, the "Cost so far" comment on each issue).
 | `/develop`                              | `haiku`  | Implementation against a clear ticket and failing tests |
 | `/test`, `/reviewer`                    | `sonnet` | Writing tests and reviewing diffs against the rules     |
 | `/triage`, `/tech-lead reconcile`       | `sonnet` | Routine classification and bookkeeping                  |
-| `/automate`                             | `sonnet` | Works from a pre-aggregated digest; 40 turns at most    |
 | Review subagents (`pipeline-expert`, …) | inherit  | Applied inside `/reviewer`, so they use its model       |
 
 On GitHub the model comes from `lib/roles.mjs`, which a project may override per

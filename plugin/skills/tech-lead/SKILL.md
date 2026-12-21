@@ -77,19 +77,28 @@ lessons" on the PR.
      branch, with totals per issue, skill and week.
    - `docs/trust.csv` and `docs/trust.md` (may be missing): planner answers
      accepted and PRs merged clean, last 10 issues and all time.
-   - `.agent-tmp/audit-actions.md` is for `/automate`, which runs after this
-     audit in the same job; don't analyse it here.
+   - `docs/lifecycle.md`: where the time of the issues closed in the last 30 days
+     went: who an issue waits for, the time and visits per stage, and CI's time per
+     job. A stage with more than 1.5 visits per issue, or whose time is mostly not
+     agent runs, is a finding.
+   - `.agent-tmp/audit-actions.md`: what agents did last week, from their run
+     digests: repeated commands, denied commands and files read more than once.
+     Read only its tables. A denial or a repeat in three or more runs that a
+     script, a workflow step or a config change would remove is a finding; a change
+     to a role skill or the pipeline's scripts belongs in the peppeli repository,
+     so say so in the issue.
 5. Report in **one** issue titled "Weekly tech-lead audit". Find it with
    `gh issue list --search "Weekly tech-lead audit in:title" --state open`;
    create it (`type:chore`) only if none is open. Add one comment per audit
    with sections: Requirements, Flaky tests, Stuck issues, Costs (the week's
-   totals), Trust (copy the figures from `docs/trust.md`; say if there is no
-   data yet), and the issues filed. Never open a second audit issue.
+   totals), Time (the slowest stage and who issues wait for, from
+   `docs/lifecycle.md`), Trust (copy the figures from `docs/trust.md`; say if there
+   is no data yet), and the issues filed. Never open a second audit issue.
 6. File a `type:chore` issue for each actionable finding, unless an open issue
    already covers it (search first). Don't change code.
 7. Open one PR on a branch `audit-<yyyy-mm-dd>` from the default branch with
-   `docs/costs.csv`, `docs/costs.md`, `docs/trust.csv`, `docs/trust.md` and any
-   wording-only requirement fixes. Skip it if nothing changed.
+   `docs/costs.csv`, `docs/costs.md`, `docs/trust.csv`, `docs/trust.md`,
+   `docs/lifecycle.md` and any wording-only requirement fixes. Skip it if nothing changed.
 
 ## Rules
 

@@ -43,9 +43,6 @@ jobs:
       turns: ${{ steps.route.outputs.turns }}
       model: ${{ steps.route.outputs.model }}
       tools: ${{ steps.route.outputs.tools }}
-      automate_model: ${{ steps.route.outputs.automate_model }}
-      automate_turns: ${{ steps.route.outputs.automate_turns }}
-      automate_tools: ${{ steps.route.outputs.automate_tools }}
       container: ${{ steps.setup.outputs.container }}
       node: ${{ steps.setup.outputs.node }}
       pnpm: ${{ steps.setup.outputs.pnpm }}
@@ -210,7 +207,6 @@ jobs:
           # Model, turn cap and tools per role (lib/roles.mjs; the config may override).
           if [ "$target" = audit ]; then
             node peppeli/bin/peppeli.mjs role "$skill" audit >> "$GITHUB_OUTPUT"
-            node peppeli/bin/peppeli.mjs role automate | sed 's/^/automate_/' >> "$GITHUB_OUTPUT"
           elif [ -n "$skill" ]; then
             node peppeli/bin/peppeli.mjs role "$skill" >> "$GITHUB_OUTPUT"
           fi
@@ -229,7 +225,6 @@ jobs:
     if: needs.route.outputs.skill != ''
     outputs:
       cost_row: ${{ steps.cost.outputs.row }}
-      cost_row_automate: ${{ steps.cost_automate.outputs.row }}
     # One agent per issue at a time. Only real stage runs join this queue, so
     # comments and other no-op events can't displace a pending stage
     # (GitHub keeps one pending run per group and cancels older ones).
@@ -237,7 +232,7 @@ jobs:
       group: agent-${{ needs.route.outputs.issue || needs.route.outputs.target }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    # `agentTimeout` (default 60: an audit of up to 100 turns plus /automate). A run
+    # `agentTimeout` (default 60: an audit of up to 100 turns). A run
     # that hits it ends as cancelled, not failed; `block` handles both.
     timeout-minutes: ${{ fromJSON(needs.route.outputs.timeout || '60') }}
     # The project's image (`container`), e.g. the one its CI renders screenshots in;
@@ -391,43 +386,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/agent-digest"
           node "$PEPPELI/scripts/costs.mjs" digest "$EXECUTION_FILE" > "$RUNNER_TEMP/agent-digest/${SKILL}.json"
 
-      # The weekly automater: finds repeated actions in last week's digests and files issues.
-      - name: Run /peppeli:automate
-        id: automate
-        if: ${{ !cancelled() && needs.route.outputs.target == 'audit' && steps.claude.outcome != 'skipped' }}
-        continue-on-error: true # the audit's own result decides the job
-        env:
-          # Nothing wakes an agent on GitHub: a command left running in the background
-          # is lost, and the run ends without handing off (protocol, "Running commands").
-          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
-        uses: anthropics/claude-code-action@8a29bc6f0ae11a363721054b6739feba6adabe57 # v1
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_bots: 'claude[bot],github-actions[bot]'
-          additional_permissions: |
-            actions: read
-          prompt: /peppeli:automate
-          claude_args: |
-            --plugin-dir ${{ env.PEPPELI }}/plugin
-            --model ${{ needs.route.outputs.automate_model }}
-            --max-turns ${{ needs.route.outputs.automate_turns }}
-            --allowedTools "${{ needs.route.outputs.automate_tools }}"
-
-      - name: Record cost (automate)
-        id: cost_automate
-        if: always() && steps.automate.outcome != 'skipped' && steps.automate.outcome != ''
-        continue-on-error: true
-        env:
-          EXECUTION_FILE: ${{ steps.automate.outputs.execution_file }}
-          ISSUE: ''
-          SKILL: automate
-          TARGET: audit
-          CONCLUSION: ${{ steps.automate.outcome }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          echo "row=$(node "$PEPPELI/scripts/costs.mjs" row "$EXECUTION_FILE")" >> "$GITHUB_OUTPUT"
-          node "$PEPPELI/scripts/costs.mjs" digest "$EXECUTION_FILE" > "$RUNNER_TEMP/agent-digest/automate.json" || true
-
       - name: Upload digests
         if: always() && steps.claude.outcome != 'skipped'
         continue-on-error: true
@@ -534,7 +492,6 @@ jobs:
         if: needs.agent.outputs.cost_row != ''
         env:
           ROW: ${{ needs.agent.outputs.cost_row }}
-          ROW_AUTOMATE: ${{ needs.agent.outputs.cost_row_automate }}
         run: |
           set -euo pipefail
           costs="node $GITHUB_WORKSPACE/peppeli/scripts/costs.mjs"
@@ -555,7 +512,6 @@ jobs:
           # Runs are serialised by the concurrency group; retry only for a manual push.
           for attempt in 1 2 3; do
             printf '%s\n' "$ROW" >> costs.csv
-            if [[ -n "$ROW_AUTOMATE" ]]; then printf '%s\n' "$ROW_AUTOMATE" >> costs.csv; fi
             git add costs.csv
             git commit -qm "Bookkeeping: $(printf '%s' "$ROW" | cut -d, -f2-4)"
             if git push -q origin HEAD:bookkeeping; then exit 0; fi
@@ -606,6 +562,10 @@ jobs:
         run: |
           set -euo pipefail
           node peppeli/scripts/costs.mjs summary main/costs.csv "$ISSUE" > summary.md
+          # Where the issue's time went so far, from its label changes (scripts/lifecycle.mjs).
+          if gh api "repos/$GH_REPO/issues/$ISSUE/timeline?per_page=100" --paginate --jq '.[]' > timeline.json; then
+            node peppeli/scripts/lifecycle.mjs issue timeline.json main/costs.csv "$ISSUE" >> summary.md || true
+          fi
           id=$(gh api "repos/$GH_REPO/issues/$ISSUE/comments" --paginate \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- cost-so-far -->"))) | .id' | head -n1)
           if [ -n "$id" ]; then
