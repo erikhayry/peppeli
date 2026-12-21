@@ -58,7 +58,7 @@ the approval, and the next run approves the new commit once its checks pass.
 | Add `status:needs-tests` (or a skill hands off to it)                      | `/test`, skipping planning and approval                    |
 | Comment or review on a pipeline PR while it is `reviewed` or `needs-human` | `/peppeli:triage <n>`                                      |
 | Merge a pipeline PR (branch `issue-<n>-…`)                                 | `/peppeli:tech-lead reconcile <pr>`, when needed (below)   |
-| Nothing: Mondays 06:00 UTC, or dispatch Agents with `audit` ticked         | `/peppeli:tech-lead audit`, then `/peppeli:automate`       |
+| Nothing: Mondays 06:00 UTC, or dispatch Agents with `audit` ticked         | `/peppeli:tech-lead audit`                                 |
 
 - One agent runs per issue at a time. A failed or timed-out run sets
   `status:blocked` and links the run. A run that ends without its hand-off comment
@@ -73,3 +73,9 @@ the approval, and the next run approves the new commit once its checks pass.
   branch and updates one "Cost so far" comment on the issue (an API-price
   estimate). `trust.csv` there measures how often the planner's suggestions are
   accepted and PRs merge without changes. The weekly audit copies both to `docs/`.
+- **Where the time goes:** the "Cost so far" comment also has "Time so far": how long
+  the issue sat in each `status:*` label, how often it came back to one, and how much
+  of that an agent was running (`scripts/lifecycle.mjs`, from the issue's label changes
+  and `costs.csv`). The weekly audit writes `docs/lifecycle.md` from the issues closed
+  in the last 30 days: who an issue waits for, the time and bounces per stage, and CI's
+  time per job.

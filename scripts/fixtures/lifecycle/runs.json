@@ -1,0 +1,5 @@
+[
+	{ "databaseId": 1, "attempt": 1, "conclusion": "success", "startedAt": "2026-01-01T10:00:00Z", "updatedAt": "2026-01-01T10:10:00Z" },
+	{ "databaseId": 2, "attempt": 2, "conclusion": "failure", "startedAt": "2026-01-01T11:00:00Z", "updatedAt": "2026-01-01T11:12:00Z" },
+	{ "databaseId": 3, "attempt": 1, "conclusion": "cancelled", "startedAt": "2026-01-01T12:00:00Z", "updatedAt": "2026-01-01T12:01:00Z" }
+]
