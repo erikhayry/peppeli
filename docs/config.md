@@ -40,6 +40,8 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `tools`                     | `[]`                    | Extra tools for `/test`, `/develop` and `/reviewer` (e.g. MCP tools)        |
 | `roles.<role>.model`        | see `lib/roles.mjs`     | Model per role; roles: plan, test, develop, reviewer, triage, tech-lead, audit |
 | `roles.<role>.turns`        | see `lib/roles.mjs`     | Turn cap per role                                                           |
+| `modelTrial.roles`          | `[]`                    | Roles to try other models on, one role per issue (plan, test, develop, reviewer, triage); see [upkeep.md](upkeep.md#trying-models) |
+| `modelTrial.models`         | `[]`                    | The models to try, e.g. `["opus", "sonnet", "haiku"]`; both lists empty turns it off |
 | `merge.json`                | `[]`                    | Flat JSON maps merged per key when the pipeline merges the default branch   |
 | `merge.union`               | `[]`                    | Files where both sides' lines are kept (e.g. the ledger)                    |
 | `merge.regenerate.paths`    | `[]`                    | Generated files (globs, `*` matches `/`) that take the default branch's version |

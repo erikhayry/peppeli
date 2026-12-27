@@ -21,7 +21,9 @@ const SCRIPTS = {
 	hook: ['hook.mjs', 'Claude Code PreToolUse hook that holds a local session to the steps (`init --gates`)'],
 	'ci-failures': ['ci-failures.mjs', "List failed tests from Playwright's JSON report as Markdown"],
 	costs: ['costs.mjs', 'Agent run costs (row, digest, summary, actions, …)'],
-	trust: ['trust.mjs', 'Trust measurements (plan, pr, summary)'],
+	trust: ['trust.mjs', 'Trust measurements (plan, pr, verdicts, summary)'],
+	'record-run': ['record-run.mjs', "Add a local role run to the ledger (used by /peppeli:run)"],
+	'model-report': ['model-report.mjs', 'Compare the models tried per role: time, cost and your verdicts'],
 	lifecycle: ['lifecycle.mjs', 'Where issues spend their time (issue, summary, ci)'],
 	'sync-labels': ['sync-labels.mjs', "Create or update the pipeline's labels"],
 	'merge-json': ['merge-json.mjs', 'Git merge driver for flat JSON maps'],
@@ -42,7 +44,7 @@ function help() {
 	console.log('Usage: peppeli <command> [args]\n');
 	const rows = [
 		['config [key]', 'Print the config (with defaults), or one value; `config check` validates it'],
-		['role <skill> [audit]', 'Print model, turns and tools for an agent run'],
+		['role <skill> [audit] [--issue <n>]', 'Print model, turns and tools for an agent run, with the issue\'s model trial'],
 		['root', "Print peppeli's install directory"],
 		...Object.entries(SCRIPTS).map(([name, [, description]]) => [name, description]),
 	];
@@ -79,7 +81,12 @@ try {
 			printValue(args[0] ? get(config, args[0]) : config);
 		}
 	} else if (command === 'role') {
-		const settings = roleSettings(loadConfig(), args[0], { audit: args[1] === 'audit' });
+		const at = args.indexOf('--issue');
+		const issue = at < 0 ? undefined : args[at + 1];
+		if (at >= 0 && !/^\d+$/.test(issue ?? '')) {
+			throw new Error('usage: peppeli role <skill> [audit] [--issue <n>]');
+		}
+		const settings = roleSettings(loadConfig(), args[0], { audit: args[1] === 'audit', issue });
 		for (const [key, value] of Object.entries(settings)) {
 			console.log(`${key}=${value}`);
 		}

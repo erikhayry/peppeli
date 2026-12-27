@@ -44,12 +44,15 @@ Read the issue's `status:*` label (`gh issue view $0 --json labels,state`) and a
 To start a role:
 
 1. Note the time: `date -u +%Y-%m-%dT%H:%M:%SZ`.
-2. `peppeli role <skill>` prints its `model`, which the project may have changed. Pass it
-   as the Agent tool's `model` when it is `opus`, `sonnet` or `haiku`.
+2. `peppeli role <skill> --issue $0` prints its `model`, which the project may have changed,
+   or which this issue tries on the role (`modelTrial`). Pass it as the Agent tool's
+   `model` when it is one the tool takes (`opus`, `sonnet`, `haiku`).
 3. Start the agent and wait for it. The prompt is exactly `Issue: $0`, plus
    `Branch: <issue-$0-…>` when that branch exists (`git branch --list "issue-$0-*"`).
    Start a new agent each time; never continue an earlier one.
-4. Run `peppeli check-handoff $0 --since <that time>`. If it fails, start the same role once more only when
+4. Run `peppeli record-run $0 <skill> --since <that time>`: it adds the run to the ledger
+   when the project tries models. When it fails, tell the human at the end and go on.
+5. Run `peppeli check-handoff $0 --since <that time>`. If it fails, start the same role once more only when
    the label hasn't moved; otherwise, or when it fails again, stop and tell the human
    what the comment lacks. Never write the comment for the role.
 

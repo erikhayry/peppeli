@@ -31,7 +31,7 @@ step() {
 		console.log(lines.slice(run + 1, end).map((line) => line.slice(10)).join("\n"));
 	' "$root/.github/workflows/agents.yml" "$1"
 }
-for id in route issue-check waits handoff; do
+for id in route issue-check waits handoff models append-costs append-trust; do
 	step "$id" > "$work/$id.sh"
 	[[ -s $work/$id.sh ]] || fail "$id" 'step not found in agents.yml'
 	if grep -qF '${{' "$work/$id.sh"; then fail "$id" "holds an expression this check can't fill in"; fi
@@ -126,6 +126,59 @@ grep -q 'gh workflow run agents.yml' "$STUB_DIR/log" || fail 'a silent stop' 'no
 [[ $(labels) == status:approved ]] || fail 'a silent stop' "labels $(labels)"
 expect 'a second silent stop' 0 '' handoff
 [[ $(labels) == status:blocked ]] || fail 'a second silent stop' "labels $(labels)"
+
+# --- the model: the config's, or the issue's trial (REQ-21-5) ---
+echo '{ "modelTrial": { "roles": ["develop"], "models": ["sonnet"] } }' > "$PEPPELI_CONFIG"
+issue "$good" status:needs-dev
+routes 'a trial' develop status:needs-dev
+grep -qx 'model=sonnet' "$work/output" && grep -qx 'trial=sonnet' "$work/output" || fail 'a trial' "$(cat "$work/output")"
+issue "$good" status:needs-review
+routes 'a role that is not tried' reviewer status:needs-review
+! grep -q '^trial=' "$work/output" || fail 'a role that is not tried' 'marked as a trial'
+
+# A skill's own model would win over --model, so the job's copy has none.
+mkdir -p "$work/copy/plugin"
+cp -R "$root/plugin/skills" "$work/copy/plugin/skills"
+expect 'no skill sets its model' 0 '' run models PEPPELI="$work/copy"
+for skill in plan test develop reviewer triage tech-lead run; do
+	diff "$root/plugin/skills/$skill/SKILL.md" "$work/copy/plugin/skills/$skill/SKILL.md" > "$work/diff"
+	left=$(grep '^[<>]' "$work/diff" | grep -vE '^< model: [a-z]+$')
+	[[ -z $left ]] || fail 'no skill sets its model' "$skill also changed: $left"
+	! grep -q '^model:' "$work/copy/plugin/skills/$skill/SKILL.md" || fail 'no skill sets its model' "$skill still does"
+done
+
+# --- the ledger ---
+git init -q --bare "$work/origin.git"
+git init -q "$work/ws/main"
+(cd "$work/ws/main" && git remote add origin "$work/origin.git" && git commit -q --allow-empty -m start && git push -q origin main)
+ln -s "$root/scripts/costs.mjs" "$root/scripts/trust.mjs" "$work/ws/peppeli/scripts/"
+ln -s "$root/lib" "$work/ws/peppeli/lib"
+ledger() { git -C "$work/origin.git" show "bookkeeping:$1"; }
+cat > "$work/execution.json" <<'JSON'
+[{ "type": "system", "subtype": "init", "model": "claude-sonnet-5-6" },
+ { "type": "result", "num_turns": 3, "duration_ms": 60000, "total_cost_usd": 0.5, "usage": { "output_tokens": 9 },
+   "modelUsage": { "claude-haiku-5-5": {}, "claude-sonnet-5-6": {} } }]
+JSON
+row=$(ISSUE=5 SKILL=develop TARGET=5 CONCLUSION=success RUN_URL=https://example.invalid/1 TRIAL=sonnet node "$root/scripts/costs.mjs" row "$work/execution.json")
+expect 'the first row' 0 '' run append-costs GITHUB_WORKSPACE="$work/ws" ROW="$row"
+[[ $(ledger costs.csv | tail -n1) == *,develop,5,claude-sonnet-5-6+claude-haiku-5-5,3,*,github,sonnet ]] || fail 'the first row' "$(ledger costs.csv)"
+# A file from before the new columns keeps its rows and gets the new header.
+(cd "$work/ws/main" && git fetch -q origin bookkeeping && git switch -q --detach FETCH_HEAD &&
+	printf 'date,issue\n2026-01-01,4\n' > costs.csv && git commit -qam old && git push -q origin HEAD:bookkeeping && git switch -q main && git branch -qD bookkeeping)
+expect 'an older file' 0 '' run append-costs GITHUB_WORKSPACE="$work/ws" ROW="$row"
+[[ $(ledger costs.csv) == "$(node "$root/scripts/costs.mjs" header)
+2026-01-01,4
+$row" ]] || fail 'an older file' "$(ledger costs.csv)"
+
+issue "$good" status:reviewed
+at 08:00 status:needs-approval
+at 09:00 status:approved
+merged owner false
+expect 'a merged PR' 0 '' run append-trust GITHUB_WORKSPACE="$work/ws" SKILL= ISSUE= TRUST_PR=9 RUN_URL=
+[[ $(ledger trust.csv | cut -d, -f2,3,14,15) == 'kind,issue,subject,verdict
+pr,5,,
+verdict,5,scenarios,approved
+verdict,5,pr,approved' ]] || fail 'a merged PR' "$(ledger trust.csv)"
 
 [[ $failed -eq 0 ]] && echo 'agents workflow ok'
 exit "$failed"

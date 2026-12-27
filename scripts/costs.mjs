@@ -3,7 +3,7 @@
 //
 //   node scripts/costs.mjs header
 //   node scripts/costs.mjs row <execution-file>   context from env: ISSUE, SKILL,
-//                                                 TARGET, CONCLUSION, RUN_URL
+//                                                 TARGET, CONCLUSION, RUN_URL, TRIAL
 //   node scripts/costs.mjs summary <costs.csv> [issue]
 //   node scripts/costs.mjs digest <execution-file>  compact, privacy-safe run digest (JSON);
 //                                                   context from env as for `row`
@@ -16,23 +16,7 @@
 // subscription is billed.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-const COLUMNS = [
-	'date',
-	'issue',
-	'skill',
-	'target',
-	'model',
-	'turns',
-	'input_tokens',
-	'output_tokens',
-	'cache_read_tokens',
-	'cache_write_tokens',
-	'cost_usd',
-	'duration_s',
-	'conclusion',
-	'run_url',
-];
+import { COST_COLUMNS as COLUMNS, csvRow, readRows as rowsOf } from '../lib/ledger.mjs';
 
 function parseMessages(text) {
 	try {
@@ -52,9 +36,6 @@ function parseMessages(text) {
 	}
 }
 
-// CSV-safe: no commas, quotes or newlines inside a field.
-const field = (value) => String(value ?? '').replace(/[",\n\r]/g, ' ');
-
 function row(file) {
 	let messages = [];
 	try {
@@ -66,30 +47,30 @@ function row(file) {
 	const init = messages.find((message) => message?.type === 'system' && message.subtype === 'init');
 	const usage = result.usage ?? {};
 	const env = process.env;
-	return [
-		new Date().toISOString().slice(0, 10),
-		env.ISSUE,
-		env.SKILL,
-		env.TARGET,
-		Object.keys(result.modelUsage ?? {}).join('+') || init?.model,
-		result.num_turns,
-		usage.input_tokens,
-		usage.output_tokens,
-		usage.cache_read_input_tokens,
-		usage.cache_creation_input_tokens,
-		typeof result.total_cost_usd === 'number' ? result.total_cost_usd.toFixed(4) : '',
-		typeof result.duration_ms === 'number' ? Math.round(result.duration_ms / 1000) : '',
-		env.CONCLUSION,
-		env.RUN_URL,
-	]
-		.map(field)
-		.join(',');
+	// The run's own model first: a run may also use a small model for side work.
+	const used = Object.keys(result.modelUsage ?? {});
+	const own = used.filter((model) => init?.model?.startsWith(model));
+	return csvRow(COLUMNS, {
+		date: new Date().toISOString().slice(0, 10),
+		issue: env.ISSUE,
+		skill: env.SKILL,
+		target: env.TARGET,
+		model: [...new Set([...own, ...used])].join('+') || init?.model,
+		turns: result.num_turns,
+		input_tokens: usage.input_tokens,
+		output_tokens: usage.output_tokens,
+		cache_read_tokens: usage.cache_read_input_tokens,
+		cache_write_tokens: usage.cache_creation_input_tokens,
+		cost_usd: typeof result.total_cost_usd === 'number' ? result.total_cost_usd.toFixed(4) : '',
+		duration_s: typeof result.duration_ms === 'number' ? Math.round(result.duration_ms / 1000) : '',
+		conclusion: env.CONCLUSION,
+		run_url: env.RUN_URL,
+		where: 'github',
+		trial: env.TRIAL,
+	});
 }
 
-function readRows(csv) {
-	const [, ...lines] = readFileSync(csv, 'utf8').trim().split('\n');
-	return lines.map((line) => Object.fromEntries(line.split(',').map((v, i) => [COLUMNS[i], v])));
-}
+const readRows = (csv) => rowsOf(COLUMNS, readFileSync(csv, 'utf8'));
 
 // ISO week start (Monday) of a YYYY-MM-DD date.
 function weekOf(date) {

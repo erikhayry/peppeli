@@ -91,6 +91,42 @@ the approval, and the next run approves the new commit once its checks pass.
   in the last 30 days: who an issue waits for, the time and bounces per stage, and CI's
   time per job.
 
+## Trying models
+
+To find out which model suits each role, set in the config:
+
+```json
+"modelTrial": {
+	"roles": ["plan", "test", "develop", "reviewer"],
+	"models": ["opus", "sonnet", "haiku"]
+}
+```
+
+On every issue one of these roles then runs on a model other than its own; the other roles
+keep theirs, so a difference can be put down to that one. The issue number decides which,
+so GitHub and `/peppeli:run` agree. Changing the lists or a role's own model changes the
+pick for issues under way too. `peppeli role <skill> --issue <n>` shows it.
+
+`peppeli model-report` compares, per role and model, the merged issues of the trial: active
+time, cost, how often you approved with no changes asked, and how often the issue went back
+to the developer. `--all` takes every merged issue. With four roles and three models, eight
+pairs share the issues, so expect to need 40 or more before the numbers mean much.
+
+- **Recorded:** each run's row in `costs.csv` says `where` it ran and the `trial` model. When
+  the PR merges, `trust.csv` gets a `verdict` row for each time you approved or asked for
+  changes, on the scenarios and on the PR.
+- **Scenarios:** a comment under `status:needs-approval` that the planner answers with new
+  scenarios is "changes asked". Comments it takes as a yes or a question are not.
+- **The PR:** a round of comments is "changes asked"; your approval or your merge is
+  "approved". A PR only the approver App handled has no verdict. On a `local` issue agents
+  comment as you, so only comments that went through triage count. An agent that merges with
+  your login counts as you, too.
+- **Local runs** are recorded by `/peppeli:run` only, from the subagent's transcript, and
+  pushed to the `bookkeeping` branch with your git login. The time runs from its first to its
+  last message, so it includes waiting for you to allow a command. The cost is worked out
+  from the prices in
+  `lib/ledger.mjs`; a model without one there gets its tokens but no cost.
+
 ## Gates
 
 `"gates": true` in the config holds every issue to a goal and a definition of done before

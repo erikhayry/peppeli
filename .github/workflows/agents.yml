@@ -44,6 +44,7 @@ jobs:
       trust_pr: ${{ steps.route.outputs.trust_pr }}
       turns: ${{ steps.route.outputs.turns }}
       model: ${{ steps.route.outputs.model }}
+      trial: ${{ steps.route.outputs.trial }}
       tools: ${{ steps.route.outputs.tools }}
       container: ${{ steps.setup.outputs.container }}
       node: ${{ steps.setup.outputs.node }}
@@ -224,10 +225,13 @@ jobs:
           fi
 
           # Model, turn cap and tools per role (lib/roles.mjs; the config may override).
+          # An issue may try another model on one role (`modelTrial` in the config).
           if [ "$target" = audit ]; then
             node peppeli/bin/peppeli.mjs role "$skill" audit >> "$GITHUB_OUTPUT"
           elif [ -n "$skill" ]; then
-            node peppeli/bin/peppeli.mjs role "$skill" >> "$GITHUB_OUTPUT"
+            trial=()
+            if [[ "$target" =~ ^[0-9]+$ ]]; then trial=(--issue "$target"); fi
+            node peppeli/bin/peppeli.mjs role "$skill" ${trial[@]+"${trial[@]}"} >> "$GITHUB_OUTPUT"
           fi
 
           echo "Route: event=$EVENT action=$ACTION label=$LABEL → skill='${skill:-none}' target='$target'"
@@ -349,6 +353,17 @@ jobs:
             echo "GH_REPO=$GITHUB_REPOSITORY"
           } >> "$GITHUB_ENV"
 
+      # A skill's own `model:` is for local runs. Claude Code puts it before --model, so
+      # with it here the config's model would never be used.
+      - name: Let the config choose the model
+        id: models
+        run: |
+          set -euo pipefail
+          for skill in "$PEPPELI"/plugin/skills/*/SKILL.md; do
+            sed '2,/^---$/{/^model:/d;}' "$skill" > "$RUNNER_TEMP/skill.md"
+            cat "$RUNNER_TEMP/skill.md" > "$skill"
+          done
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: needs.route.outputs.pnpm != ''
         with:
@@ -442,6 +457,7 @@ jobs:
           ISSUE: ${{ needs.route.outputs.issue }}
           SKILL: ${{ needs.route.outputs.skill }}
           TARGET: ${{ needs.route.outputs.target }}
+          TRIAL: ${{ needs.route.outputs.trial }}
           CONCLUSION: ${{ steps.claude.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: echo "row=$(node "$PEPPELI/scripts/costs.mjs" row "$EXECUTION_FILE")" >> "$GITHUB_OUTPUT"
@@ -586,6 +602,7 @@ jobs:
           persist-credentials: false
 
       - name: Append to costs.csv
+        id: append-costs
         if: needs.agent.outputs.cost_row != ''
         env:
           ROW: ${{ needs.agent.outputs.cost_row }}
@@ -608,7 +625,9 @@ jobs:
           fi
           # Runs are serialised by the concurrency group; retry only for a manual push.
           for attempt in 1 2 3; do
-            printf '%s\n' "$ROW" >> costs.csv
+            # A file from before a column was added gets the new header.
+            { $costs header; tail -n +2 costs.csv; printf '%s\n' "$ROW"; } > "$RUNNER_TEMP/costs.csv"
+            cp "$RUNNER_TEMP/costs.csv" costs.csv
             git add costs.csv
             git commit -qm "Bookkeeping: $(printf '%s' "$ROW" | cut -d, -f2-4)"
             if git push -q origin HEAD:bookkeeping; then exit 0; fi
@@ -619,6 +638,7 @@ jobs:
           exit 1
 
       - name: Append to trust.csv
+        id: append-trust
         continue-on-error: true # measuring trust must never fail or block a stage
         env:
           GH_TOKEN: ${{ github.token }}
@@ -633,7 +653,8 @@ jobs:
           if [[ "$SKILL" == plan && -n "$ISSUE" ]]; then
             ROW=$($trust plan "$ISSUE")
           elif [[ -n "$TRUST_PR" ]]; then
-            ROW=$($trust pr "$TRUST_PR")
+            # The PR, then a row for each thing the human said about the issue.
+            ROW=$($trust pr "$TRUST_PR"; $trust verdicts "$TRUST_PR")
           fi
           if [[ -z "$ROW" ]]; then exit 0; fi
           cd main  # on the bookkeeping branch after the costs step, or the default branch if it skipped
@@ -641,9 +662,10 @@ jobs:
           git reset -q --hard FETCH_HEAD
           for attempt in 1 2 3; do
             if [[ ! -f trust.csv ]]; then $trust header > trust.csv; fi
-            printf '%s\n' "$ROW" >> trust.csv
+            { $trust header; tail -n +2 trust.csv; printf '%s\n' "$ROW"; } > "$RUNNER_TEMP/trust.csv"
+            cp "$RUNNER_TEMP/trust.csv" trust.csv
             git add trust.csv
-            git commit -qm "Trust: $(printf '%s' "$ROW" | cut -d, -f2-4)"
+            git commit -qm "Trust: $(printf '%s\n' "$ROW" | sed -n 1p | cut -d, -f2-4)"
             if git push -q origin HEAD:bookkeeping; then exit 0; fi
             echo "Push attempt $attempt failed; retrying on top of the remote branch"
             git fetch -q origin bookkeeping

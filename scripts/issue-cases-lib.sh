@@ -50,6 +50,7 @@ issue() {
 	echo '[]' > "$STUB_DIR/comments.json"
 	echo '[]' > "$STUB_DIR/timeline.json"
 	: > "$STUB_DIR/log"
+	for part in reviews comments conversation; do echo '[]' > "$STUB_DIR/pr-$part.json"; done
 }
 
 add() { # add <file> <json>
@@ -60,6 +61,18 @@ at() { # at <HH:MM> <label>: a label was added
 }
 comment() { # comment <HH:MM> <login> <body>
 	add comments.json "$(jq -n --arg t "2026-01-01T$1:00Z" --arg u "$2" --arg b "$3" '{id: 1, created_at: $t, user: {login: $u}, body: $b}')"
+}
+
+say() { # say <HH:MM> <login> <body> [file]: a comment by a person or a bot, on the issue or on PR 9
+	local type=User
+	[[ $2 == *'[bot]' ]] && type=Bot
+	add "${4:-comments.json}" "$(jq -n --arg t "2026-01-01T$1:00Z" --arg u "$2" --arg y "$type" --arg b "$3" '{id: 1, created_at: $t, user: {login: $u, type: $y}, body: $b}')"
+}
+review() { # review <HH:MM> <login> <state> <body>: a review of PR 9
+	add pr-reviews.json "$(jq -n --arg t "2026-01-01T$1:00Z" --arg u "$2" --arg s "$3" --arg b "$4" '{id: 1, submitted_at: $t, state: $s, user: {login: $u, type: "User"}, body: $b}')"
+}
+merged() { # merged <login> <is bot>: who merged PR 9
+	jq -n --arg u "$1" --argjson b "$2" '{headRefName: "issue-5-delete", mergedAt: "2026-01-01T18:00:00Z", mergedBy: {login: $u, is_bot: $b}}' > "$STUB_DIR/pr.json"
 }
 
 fail() {

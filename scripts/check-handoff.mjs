@@ -10,7 +10,7 @@
 //
 // Prints one line per problem. Exits 0 when the hand-off is fine, 1 when it isn't, and
 // 2 when GitHub couldn't be read.
-import { labelNames, readComments, readIssue, statusHistory } from '../lib/issue.mjs';
+import { ROLE_HEADING as ROLE, labelNames, readComments, readIssue, statusHistory } from '../lib/issue.mjs';
 
 const args = process.argv.slice(2);
 const n = args[0];
@@ -20,9 +20,6 @@ if (!/^\d+$/.test(n ?? '') || (args.length > 1 && !since)) {
 	process.exit(2);
 }
 
-// Locally agents comment as the human, so the heading tells; the scripts' own comments
-// ("### Pipeline: …", "### Approver: …") and the human's answers are not a role's.
-const ROLE = /^### (?!Pipeline:|Approver:|Human:)[A-Z][\w -]*:/m;
 const byAgent = (comment) =>
 	comment.user?.login === 'claude[bot]' ||
 	(comment.user?.login !== 'github-actions[bot]' && ROLE.test(comment.body ?? ''));

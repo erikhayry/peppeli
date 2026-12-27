@@ -74,6 +74,13 @@ expect bad-merge-method "$work/method.json:
 echo '{ "notify": ["@erik", "acme/leads", "ok-name"] }' > "$work/notify.json"
 expect bad-notify "$work/notify.json:
   notify: \"@erik\" is not a GitHub login or org/team (no @)" bash -c "PEPPELI_CONFIG='$work/notify.json' node '$root/bin/peppeli.mjs' config check"
+echo '{ "modelTrial": { "roles": ["deploy"], "models": ["haiku --x"] } }' > "$work/trial.json"
+expect bad-trial "$work/trial.json:
+  modelTrial.roles: unknown role \"deploy\" (one of plan, test, develop, reviewer, triage)
+  modelTrial.models: \"haiku --x\" is not a model name" bash -c "PEPPELI_CONFIG='$work/trial.json' node '$root/bin/peppeli.mjs' config check"
+echo '{ "modelTrial": { "roles": ["test"] } }' > "$work/trial.json"
+expect half-trial "$work/trial.json:
+  modelTrial: needs both roles and models" bash -c "PEPPELI_CONFIG='$work/trial.json' node '$root/bin/peppeli.mjs' config check"
 echo '{ nope' > "$work/broken.json"
 expect broken-json-fails 1 bash -c "PEPPELI_CONFIG='$work/broken.json' node '$root/bin/peppeli.mjs' config >/dev/null 2>&1; echo \$?"
 
