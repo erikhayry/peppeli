@@ -98,6 +98,16 @@
 				}
 			]
 		},
+		"testFiles": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			}
+		},
+		"gates": {
+			"type": "boolean",
+			"default": false
+		},
 		"changelog": {
 			"oneOf": [
 				{

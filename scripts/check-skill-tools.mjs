@@ -39,6 +39,35 @@ for (const skill of SKILLS) {
 		console.log(`FAIL ${skill}: model is ${field('model')} locally, ${settings.model} on GitHub`);
 	}
 }
+
+// The agents /peppeli:run starts have the role's model, turns and tools too. An agent
+// lists whole tools (`Bash`): Claude Code has no command patterns there.
+const AGENTS = { planner: 'plan', tester: 'test', developer: 'develop', reviewer: 'reviewer', triage: 'triage' };
+for (const [agent, skill] of Object.entries(AGENTS)) {
+	const text = readFileSync(join(root, 'plugin/agents', `${agent}.md`), 'utf8');
+	const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+	const field = (name) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(front)?.[1]?.trim() ?? '';
+	const settings = roleSettings(structuredClone(DEFAULTS), skill);
+	const want = [...new Set(settings.tools.split(',').map((tool) => tool.replace(/\(.*$/, '')))];
+	const got = field('tools').split(/,\s*/).filter((tool) => !(skill === 'reviewer' && tool === 'Agent'));
+	const problems = [];
+	if ([...want].sort().join() !== [...got].sort().join()) {
+		problems.push(`tools are ${got.join(', ')}, want ${want.join(', ')}`);
+	}
+	if (field('model') !== settings.model || field('maxTurns') !== String(settings.turns)) {
+		problems.push(`model and turns are ${field('model')}, ${field('maxTurns')}, want ${settings.model}, ${settings.turns}`);
+	}
+	if (!text.includes(`/skills/${skill}/SKILL.md`)) {
+		problems.push(`doesn't read the ${skill} skill`);
+	}
+	if (/^\w+: [^"'\n]*: /m.test(front)) {
+		problems.push('a frontmatter value holds ": ", which is not valid YAML unquoted');
+	}
+	for (const problem of problems) {
+		failed = true;
+		console.log(`FAIL agent ${agent}: ${problem}`);
+	}
+}
 if (!failed) {
 	console.log('skill tools ok');
 }

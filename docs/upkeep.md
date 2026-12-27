@@ -52,6 +52,7 @@ the approval, and the next run approves the new commit once its checks pass.
 | You do                                                                     | Runs                                                       |
 | -------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | Add `status:idea` to an issue, or answer the planner's questions there     | `/peppeli:plan <n>`                                        |
+| Open or edit an issue                                                      | No agent: a check of its goal and definition of done ([Gates](#gates)) |
 | Comment on the scenarios while the issue is `status:needs-approval`        | `/peppeli:plan <n>` (revises them)                         |
 | Add `status:approved` (you approve the scenarios)                          | `/test` → `/develop` → `/reviewer`, each started by a label |
 | Add `type:bug` to an issue that has no `status:*` label yet                | `/peppeli:plan <n>` (the workflow adds `status:idea`)      |
@@ -66,7 +67,13 @@ the approval, and the next run approves the new commit once its checks pass.
   `status:reviewed`; the approver marks a draft ready before it approves.
 - One agent runs per issue at a time. A failed or timed-out run sets
   `status:blocked` and links the run. A run that ends without its hand-off comment
-  is retried once, then blocked.
+  is retried once, then blocked. A run whose comment says too little for the next role
+  (`peppeli check-handoff`: a `### <Role>:` heading, `Do next:`, and a `Next:` that is the
+  label it set), or that moved the label with no comment, is blocked at once.
+- An issue labelled `local` starts no agent, whatever its status: a local session does
+  its steps (`/peppeli:run <n>`). The approver and the bounces treat its PR like any
+  other; after a bounce to `status:needs-dev`, run `/peppeli:run <n>` again. It counts
+  towards the WIP limit.
 - Bots never start a stage, so follow-up issues agents file wait for you.
 - **Reconcile only when needed** (`scripts/reconcile-gate.mjs`): it runs when the
   project still has a Markdown ledger, when a human commented on the merged PR, or
@@ -83,3 +90,39 @@ the approval, and the next run approves the new commit once its checks pass.
   and `costs.csv`). The weekly audit writes `docs/lifecycle.md` from the issues closed
   in the last 30 days: who an issue waits for, the time and bounces per stage, and CI's
   time per job.
+
+## Gates
+
+`"gates": true` in the config holds every issue to a goal and a definition of done before
+any code is written for it, and work from a local prompt to the same steps as the agents'
+([setup.md](setup.md), step 10). The format is in the protocol, "The issue format";
+`peppeli check-issue` checks it.
+
+| Where                                                  | What is checked                                                            | When it fails                                                     |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| An issue is opened or edited (`issue-gate.mjs`)        | Goal and Done when                                                         | One comment says what is missing, and its `status:*` label goes   |
+| `status:approved` or `status:needs-tests` is added     | The same                                                                   | The same, and `/test` doesn't start                               |
+| CI on a PR (`peppeli check-issue --pr`)                | The issue was approved once, and each scenario it promises has a tagged test | The check fails                                                 |
+| CI on a PR (`peppeli check-agent-commits`)             | Agent commits have a `Role: <skill>` line                                  | The check fails                                                   |
+| Local: `gh issue create` (hook)                        | The body, before it is filed                                               | The command is blocked                                            |
+| Local: `git commit`, `gh pr create` on `issue-<n>-…` (hook) | Goal, Done when, and approved                                         | The command is blocked                                            |
+| Local: Edit and Write on `issue-<n>-…` (hook)          | They come from a subagent                                                  | The edit is blocked; notes in `.agent-tmp/` are fine              |
+
+- An idea (`status:idea`), a blocked issue and a closed one are left alone: the planner
+  writes the goal and the scenarios of an idea.
+- You approve local work the same way: `status:approved`, with `local` on the issue.
+  `/peppeli:run` asks you and sets it. The label history is the record, so `--pr` also
+  passes an issue that was approved and then changed.
+- `status:needs-tests` on an issue nobody approved skips planning, so its PR fails
+  `--pr`. With gates on, use `status:approved`.
+- A branch that isn't `issue-<n>-…` has no issue to check, so `--pr` passes it: the tech
+  lead's `ledger-<pr>`, dependency updates and your own branches.
+- The hooks run in Claude Code only, and read the command's text: they stop a session
+  that skips a step, not a person at a terminal. CI is the gate behind them. They are off
+  on GitHub, where each role is its own run. When GitHub can't be reached, a commit on an
+  issue branch is blocked.
+- Whether or not gates are on, `check-agent-commits` holds a commit with a `Role:` line to
+  that role's files: the tester to tests and feature files, the developer to anything but
+  feature files, the reviewer to nothing.
+- `/peppeli:run` uses each role's model from the config, but the turn cap and tools of the
+  agents in `plugin/agents/`: extra `tools` in the config reach the GitHub agents only.

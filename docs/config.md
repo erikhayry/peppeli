@@ -22,6 +22,8 @@ editors completion (`"$schema"`). The defaults live in `lib/config.mjs`.
 | `requirements.testDirs`     | `["src"]`               | Where tests carrying `@REQ-…` tags are                                      |
 | `requirements.testSuffixes` | `[".e2e.ts"]`           | Which files there are tests (they may tag requirements too)                 |
 | `requirements.lastLegacyId` | `0`                     | Sequential ids allowed up to REQ-<n>; newer ones are REQ-<issue>-<n>        |
+| `testFiles`                 | tests, steps, fixtures  | Globs (`*` matches `/`): what the tester may change besides files with the two suffixes above; the full default is in `lib/config.mjs` |
+| `gates`                     | `false`                 | Hold every issue to a goal and a definition of done, and local sessions to the pipeline's steps ([upkeep.md](upkeep.md#gates)) |
 | `changelog`                 | `{ "dir": "changelog" }`| One entry per issue in `<dir>/<issue>.<type>.md`, or `false`                |
 | `commands.checks`           | `[]`                    | Run before every push and in review, each as its own command                |
 | `commands.test`             | `""`                    | The full test suite                                                         |

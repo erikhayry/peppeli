@@ -49,6 +49,8 @@ anything still running in the background is lost. So:
   was built. A changed meaning is blocking: back to `status:needs-tests`, or to
   `status:needs-approval` with the scenario you propose when the ticket's
   scenario is what's wrong.
+- **Checks in the ticket** (a "Done when" without scenarios): each one holds, verified the
+  way it says. One only a human can verify is a note, so the approver hands them the PR.
 - **Requirements** (when they are on): new scenarios carry `@REQ-$0-<n>`, changed
   ones keep their id, removed ones are gone with their tests, and a ledger entry
   moved to a feature file is gone from the ledger.

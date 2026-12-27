@@ -1,0 +1,59 @@
+// Stub for `gh`, used by check-issue-cases.sh, check-hook.sh and check-agents-workflow.sh.
+// Reads come from STUB_DIR: issue.json (REST form), comments.json, timeline.json. A
+// change is printed to STUB_DIR/log, one line per call, and label changes and comments
+// are applied, so a later read sees them. `--jq` runs the real jq.
+// No file extension on purpose, like the other gh stubs.
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const args = process.argv.slice(2);
+const dir = process.env.STUB_DIR;
+if (process.env.STUB_FAIL) {
+	console.error('gh stub: HTTP 502');
+	process.exit(1);
+}
+const read = (name) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
+const save = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value));
+const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+const log = () => appendFileSync(join(dir, 'log'), `gh ${args.join(' ').split('\n')[0]}\n`);
+function print(value) {
+	const jq = option('--jq');
+	const json = JSON.stringify(value);
+	process.stdout.write(jq ? execFileSync('jq', ['-r', jq], { input: json, encoding: 'utf8' }) : json);
+}
+
+const [command, action] = args;
+if (command === 'api' && !args.includes('-X')) {
+	const path = args.find((arg) => arg.startsWith('repos/')).split('?')[0];
+	const kind = /issues\/\d+\/(comments|timeline)$/.exec(path)?.[1] ?? 'issue';
+	const value = read(`${kind}.json`);
+	print(args.includes('--slurp') ? [value] : value);
+} else if (command === 'issue' && action === 'view') {
+	const issue = read('issue.json');
+	print({ ...issue, state: issue.state.toUpperCase() });
+} else if (command === 'issue' && action === 'edit') {
+	log();
+	const issue = read('issue.json');
+	const labels = issue.labels.filter(({ name }) => name !== option('--remove-label'));
+	if (option('--add-label')) {
+		labels.push({ name: option('--add-label') });
+	}
+	save('issue.json', { ...issue, labels });
+} else if (command === 'issue' && action === 'comment') {
+	log();
+	const body = option('--body') ?? readFileSync(option('--body-file'), 'utf8');
+	const comments = read('comments.json');
+	comments.push({ id: 100 + comments.length, user: { login: 'github-actions[bot]' }, created_at: '2026-01-01T12:00:00Z', body });
+	save('comments.json', comments);
+} else if (command === 'api') {
+	log();
+	const id = Number(args.find((arg) => arg.startsWith('repos/')).split('/').at(-1));
+	const body = option('-f').replace(/^body=/, '');
+	save('comments.json', read('comments.json').map((c) => (c.id === id ? { ...c, body } : c)));
+} else if (command === 'workflow') {
+	log();
+} else {
+	console.error(`gh stub: unsupported command: ${args.join(' ')}`);
+	process.exit(1);
+}

@@ -55,10 +55,33 @@ try {
 	expect(settings.extraKnownMarketplaces.peppeli.source.repo === 'erikhayry/peppeli', 'settings: marketplace missing');
 	expect(readFileSync(join(dir, '.gitignore'), 'utf8') === 'node_modules\n# Comment and PR bodies written by agents (peppeli)\n.agent-tmp/\n', '.gitignore not appended');
 
+	expect(!settings.hooks, 'settings: hooks without --gates');
+	expect(!('gates' in config), 'config: gates without --gates');
+
+	// The issue form asks for what check-issue checks, and requires it.
+	const form = readFileSync(join(dir, '.github/ISSUE_TEMPLATE/issue.yml'), 'utf8');
+	for (const label of ['Goal', 'Done when']) {
+		const field = form.split('  - type: ').find((part) => part.includes(`label: ${label}\n`));
+		expect(/validations:\n\s+required: true/.test(field ?? ''), `issue form: ${label} missing or not required`);
+	}
+
 	// An ignore rule written another way counts too.
 	writeFileSync(join(dir, '.gitignore'), 'node_modules\n/.agent-tmp/\n');
 	const second = execFileSync(process.execPath, [bin, 'init', '--ref', 'v9'], { cwd: dir, env, encoding: 'utf8' });
 	expect(!/^(created|updated)/m.test(second), `second run changed files:\n${second}`);
+
+	// --gates adds the hook to the settings, once, and turns gates on in a new config.
+	const gated = mkdtempSync(join(tmpdir(), 'peppeli-init-'));
+	execFileSync('git', ['init', '--quiet', gated]);
+	const init = () => execFileSync(process.execPath, [bin, 'init', '--gates'], { cwd: gated, env, encoding: 'utf8' });
+	init();
+	const hooks = JSON.parse(readFileSync(join(gated, '.claude/settings.json'), 'utf8')).hooks?.PreToolUse ?? [];
+	expect(hooks.length === 1 && hooks[0].hooks[0].command.endsWith('peppeli.mjs" hook'), `--gates: hooks ${JSON.stringify(hooks)}`);
+	expect(['Bash', 'Edit', 'Write'].every((tool) => hooks[0]?.matcher.split('|').includes(tool)), '--gates: matcher');
+	const gatedConfig = JSON.parse(readFileSync(join(gated, 'peppeli.config.json'), 'utf8'));
+	expect(gatedConfig.gates === true && validate(gatedConfig).length === 0, '--gates: config');
+	expect(!/^(created|updated)/m.test(init()), '--gates: second run changed files');
+	rmSync(gated, { recursive: true, force: true });
 
 	// No .gitignore yet: the new one ignores dependencies too.
 	const bare = mkdtempSync(join(tmpdir(), 'peppeli-init-'));
