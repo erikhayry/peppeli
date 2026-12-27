@@ -84,7 +84,8 @@ Write the ticket with the Write tool to `.agent-tmp/ticket.md` first.
   (`Next: status:approved`) and move the label to `status:approved`. That starts the
   tester on GitHub; if the human wants to go on locally, add the `local` label first, in a
   command of its own, and point them to `/peppeli:run <n>`. As a subagent, leave the
-  approval to the session that started you.
+  approval to the session that started you. If they ask for changes instead, first comment
+  `### Human: changes asked` with what they want, then revise.
 - **Trust marker.** If the human answered your earlier questions, put one hidden
   line in the protocol comment: `<!-- trust:plan asked=<n> accepted=<n> changed=<n> -->`.
   Count each answered question, not each comment. An answer of `a` (your
@@ -102,6 +103,8 @@ Every case ends in a comment in the protocol's format, with `Do next:` and `Next
   they approved, then move `status:needs-approval` → `status:approved`.
 - **They ask for changes**: change the scenarios, replace the issue body, and
   comment with one bullet per changed scenario. The status stays `status:needs-approval`.
-- **They ask a question**: answer it in the protocol's format. The status stays.
+- **They ask a question** and no change: answer it in the protocol's format, and end the
+  comment with the hidden line `<!-- verdict:question -->`, so it isn't counted as asking
+  for changes. The status stays.
 - **An agent sent it back** (`Changes REQ-…` in the last agent comment): put the
   proposed scenario in the ticket, or a better one, and ask for approval as above.

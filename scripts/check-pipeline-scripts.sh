@@ -46,6 +46,7 @@ run bash scripts/check-agent-commits-cases.sh
 run bash scripts/check-issue-cases.sh
 run bash scripts/check-hook.sh
 run bash scripts/check-agents-workflow.sh
+run bash scripts/check-model-trial.sh
 run bash scripts/check-config.sh
 run bash scripts/check-requirements-cases.sh
 run node scripts/check-skill-tools.mjs

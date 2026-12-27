@@ -319,7 +319,10 @@ cost (`costs.csv`, the "Cost so far" comment on each issue).
 | Review subagents (`pipeline-expert`, …) | inherit  | Applied inside `/reviewer`, so they use its model       |
 
 On GitHub the model comes from `lib/roles.mjs`, which a project may override per
-role (`roles` in the config). Locally it is each skill's `model:` frontmatter. A
+role (`roles` in the config). A project may also try another model on one role per issue
+(`modelTrial`); `peppeli role <skill> --issue <n>` prints the model a run gets, and
+`peppeli model-report` compares them. Locally it is each skill's `model:` frontmatter
+(`/peppeli:run` uses the config's model and the trial). A
 skill has one model, so `/tech-lead audit` runs on `sonnet` locally (switch with
 `/model opus` first if you want the GitHub behaviour). Anything that needs no
 judgement (gathering facts, formatting, label moves, fixed check lists) is a

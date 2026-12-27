@@ -1,5 +1,6 @@
 // Stub for `gh`, used by check-issue-cases.sh, check-hook.sh and check-agents-workflow.sh.
 // Reads come from STUB_DIR: issue.json (REST form), comments.json, timeline.json. A
+// pr.json, pr-reviews.json, pr-comments.json (inline) and pr-conversation.json hold PR 9. A
 // change is printed to STUB_DIR/log, one line per call, and label changes and comments
 // are applied, so a later read sees them. `--jq` runs the real jq.
 // No file extension on purpose, like the other gh stubs.
@@ -20,18 +21,21 @@ const log = () => appendFileSync(join(dir, 'log'), `gh ${args.join(' ').split('\
 function print(value) {
 	const jq = option('--jq');
 	const json = JSON.stringify(value);
-	process.stdout.write(jq ? execFileSync('jq', ['-r', jq], { input: json, encoding: 'utf8' }) : json);
+	process.stdout.write(jq ? execFileSync('jq', ['-rc', jq], { input: json, encoding: 'utf8' }) : json);
 }
 
 const [command, action] = args;
 if (command === 'api' && !args.includes('-X')) {
 	const path = args.find((arg) => arg.startsWith('repos/')).split('?')[0];
+	const [, inline] = /pulls\/\d+\/(comments|reviews)$/.exec(path) ?? [];
 	const kind = /issues\/\d+\/(comments|timeline)$/.exec(path)?.[1] ?? 'issue';
-	const value = read(`${kind}.json`);
+	const value = read(inline ? `pr-${inline}.json` : path.includes('issues/9/') ? 'pr-conversation.json' : `${kind}.json`);
 	print(args.includes('--slurp') ? [value] : value);
 } else if (command === 'issue' && action === 'view') {
 	const issue = read('issue.json');
 	print({ ...issue, state: issue.state.toUpperCase() });
+} else if (command === 'pr' && action === 'view') {
+	print(read('pr.json'));
 } else if (command === 'issue' && action === 'edit') {
 	log();
 	const issue = read('issue.json');

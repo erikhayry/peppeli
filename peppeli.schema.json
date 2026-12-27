@@ -304,6 +304,24 @@
 				}
 			}
 		},
+		"modelTrial": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"roles": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"models": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				}
+			}
+		},
 		"merge": {
 			"type": "object",
 			"additionalProperties": false,
