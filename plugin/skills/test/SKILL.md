@@ -21,7 +21,9 @@ rules, above all its testing rules.
 ## 1. Check entry
 
 The status label must be `status:approved` or `status:needs-tests`; otherwise
-stop. Re-read the scenarios in the ticket: the human approved them as written.
+stop. Re-read "Done when" in the ticket: the human approved it as written. A ticket with
+checks instead of scenarios: write the tests that its checks name, and leave the checks
+verified some other way (a command, a human) to the developer and the reviewer.
 
 ## 2. Branch
 
@@ -36,13 +38,15 @@ When requirements are on (protocol, "Requirements"):
 - Put each scenario from the ticket in a feature file where the project's rules
   put them, **with its meaning unchanged**. You may fix wording (a typo, an
   existing step's phrasing); you may not change what a Given, When or Then says.
-- Tag each new scenario with an id scoped to this issue, `@REQ-$0-1`,
-  `@REQ-$0-2`, … in ticket order (never the "next free" sequential number;
-  parallel tickets would collide).
+- Keep each scenario's id tag from the ticket (`<issue>` in it is $0). One without a tag
+  gets an id scoped to this issue, `@REQ-$0-1`, `@REQ-$0-2`, … in ticket order (never
+  the "next free" sequential number; parallel tickets would collide).
 - `Changes REQ-…`: change that scenario in place and keep its id. If it is still
   in the Markdown ledger, move it to a feature file with its id and delete the
   ledger entry in the same commit.
-- `Removes REQ-…`: leave it for the developer (its tests must go in the same commit).
+- `Removes REQ-…`: delete the scenario (or ledger entry) and its now-obsolete tests and
+  steps, in one commit. The developer, who may not change feature files, removes the
+  behaviour.
 - **A scenario can't be tested as written** (its steps contradict each other or
   the app, or it needs a behaviour nobody approved): don't change its meaning.
   Comment the scenario you propose (`Changes REQ-…:` and a gherkin block, or the
@@ -66,7 +70,8 @@ own command, and make sure the rest still passes.
 
 ## 6. Hand off
 
-Commit (`Refs #$0`), then push with `git push -u origin HEAD`. Comment with the
+Commit only feature files, tests and what tests are made of (protocol, "Branches"),
+ending the message with the lines `Refs #$0` and `Role: test`. Then push with `git push -u origin HEAD`. Comment with the
 protocol format (short: protocol, "Comments"): one line per scenario with its id
 and how it fails, nothing else. Then move `status:approved` (or
 `status:needs-tests`) → `status:needs-dev`.

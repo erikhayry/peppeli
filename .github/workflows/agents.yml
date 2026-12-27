@@ -26,6 +26,8 @@ defaults:
 jobs:
   # Routing is cheap: no container, so events that start nothing finish in seconds.
   route:
+    # An opened or edited issue only gets the check in `issue`; labels start agents.
+    if: github.event_name != 'issues' || github.event.action == 'labeled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -145,7 +147,7 @@ jobs:
                   # A human labelling a bug that has no status yet starts the planner. Agents
                   # file follow-up bugs too; those must wait for a human, so bots don't count.
                   has_status=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))] | length')
-                  if [[ "$SENDER_TYPE" != Bot && "$has_status" == 0 ]]; then
+                  if [[ "$SENDER_TYPE" != Bot && "$has_status" == 0 ]] && ! issue_has_label "$ISSUE" local; then
                     # status:idea is what routes the human's answers back to the planner.
                     gh issue edit "$ISSUE" --add-label status:idea > /dev/null
                     skill=plan; target=$ISSUE
@@ -172,7 +174,9 @@ jobs:
                 # trust.csv measures every merged pipeline PR, reconciled or not (bookkeep).
                 trust_pr=$PR
                 # An agent only when there is something to reconcile (scripts/reconcile-gate.mjs).
-                if node peppeli/scripts/reconcile-gate.mjs "$PR"; then
+                if issue_has_label "$(issue_from_ref "$HEAD_REF")" local; then
+                  echo "The issue is local; no reconcile started."
+                elif node peppeli/scripts/reconcile-gate.mjs "$PR"; then
                   skill=tech-lead; target="reconcile $PR"
                 fi
               fi ;;
@@ -198,6 +202,21 @@ jobs:
             skill=''; target=''
           fi
 
+          # A local session does the steps of an issue labelled `local` (/peppeli:run).
+          if [[ "$target" =~ ^[0-9]+$ ]] && issue_has_label "$target" local; then
+            echo "Issue #$target is local; /$skill not started."
+            skill=''; target=''
+          fi
+
+          # With `gates` on, no work starts on an issue without a goal and a definition of
+          # done; the gate says on the issue what is missing. Exit 2 is a gate that couldn't
+          # look, which stops nothing: CI checks the PR again (`check-issue --pr`).
+          if [ "$skill" = test ]; then
+            gate=0
+            node peppeli/scripts/issue-gate.mjs "$target" || gate=$?
+            if [ "$gate" -eq 1 ]; then skill=''; target=''; fi
+          fi
+
           # WIP limit: a new issue only enters the pipeline while a slot is free
           # (`wipLimit` in the config).
           if [ "$skill" = test ] && peppeli/scripts/pipeline-wip.sh full "$target"; then
@@ -219,6 +238,44 @@ jobs:
             echo "queued=$queued"
             echo "trust_pr=$trust_pr"
           } >> "$GITHUB_OUTPUT"
+
+  # An issue was opened or edited: does it have a goal and a definition of done? A
+  # no-op unless `gates` is on in the config (docs/upkeep.md, "Gates").
+  issue:
+    if: github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'edited')
+    concurrency:
+      group: issue-check-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # comments what is missing, removes the status label
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: peppeli.config.json
+          sparse-checkout-cone-mode: false
+          path: repo
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          repository: erikhayry/peppeli
+          ref: ${{ inputs.ref }}
+          path: peppeli
+          persist-credentials: false
+
+      - name: Check the issue
+        id: issue-check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PEPPELI_CONFIG: ${{ github.workspace }}/repo/peppeli.config.json
+          ISSUE: ${{ github.event.issue.number }}
+        # Exit 1 is an issue that isn't ready: it is told so, and the run is fine.
+        run: node peppeli/scripts/issue-gate.mjs "$ISSUE" || [[ $? -eq 1 ]]
 
   agent:
     needs: route
@@ -320,6 +377,21 @@ jobs:
       - name: Check the plugin is where Claude looks
         run: test -f "$PEPPELI/plugin/protocol.md" -a -d "$PEPPELI/plugin/skills/${{ needs.route.outputs.skill }}"
 
+      # A run queued behind one whose hand-off was blocked would only stop again.
+      - name: Check the issue isn't blocked
+        id: waits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+        run: |
+          set -euo pipefail
+          blocked=''
+          if [[ -n "$ISSUE" ]]; then
+            blocked=$(gh issue view "$ISSUE" --json labels --jq '.labels[].name' | grep -x status:blocked || true)
+          fi
+          if [[ -n "$blocked" ]]; then echo "Issue #$ISSUE is blocked; the agent isn't started."; fi
+          echo "blocked=$blocked" >> "$GITHUB_OUTPUT"
+
       # For the hand-off check below: only comments after this moment count.
       - run: echo "AGENT_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
@@ -332,6 +404,7 @@ jobs:
 
       - name: Run /peppeli:${{ needs.route.outputs.skill }} ${{ needs.route.outputs.target }}
         id: claude
+        if: steps.waits.outputs.blocked == ''
         env:
           # Nothing wakes an agent on GitHub: a command left running in the background
           # is lost, and the run ends without handing off (protocol, "Running commands").
@@ -396,10 +469,14 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-      # Every role ends with an issue comment (plugin/protocol.md). A run that
-      # "succeeds" without one handed nothing off. The first time, run the same stage
-      # again; a second silent stop blocks the issue, listing what was denied.
+      # Every role ends with an issue comment that says what to do next, and the label
+      # it names (plugin/protocol.md; `peppeli check-handoff`). A run that did neither
+      # handed nothing off: the first time, run the same stage again; a second silent
+      # stop blocks the issue, listing what was denied. A run that commented or moved the
+      # label, but not so that the next role can go on, blocks at once: its work is
+      # done, and running the stage again would repeat it.
       - name: Check the hand-off
+        id: handoff
         if: always() && steps.claude.outcome == 'success' && needs.route.outputs.issue != ''
         continue-on-error: true
         env:
@@ -418,7 +495,31 @@ jobs:
             --jq '.[] | [.user.login, .created_at, (if (.body | startswith("'"$marker"'")) then 1 else 0 end)] | @tsv' \
             > "$RUNNER_TEMP/comments.tsv"
           posted=$(awk -F'\t' -v since="$AGENT_STARTED" '$1 == "claude[bot]" && $2 >= since' "$RUNNER_TEMP/comments.tsv" | wc -l)
-          if [[ "$posted" -gt 0 ]]; then echo "Hand-off comment found"; exit 0; fi
+          moved=$(gh api --paginate "repos/$GH_REPO/issues/$ISSUE/timeline?per_page=100" \
+            --jq '.[] | select(.event == "labeled" and (.label.name | startswith("status:"))) | .created_at' |
+            awk -v since="$AGENT_STARTED" '$1 >= since' | wc -l)
+          block_issue() {
+            for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
+              gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
+            done
+            gh issue edit "$ISSUE" --add-label status:blocked
+            gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/handoff.md"
+          }
+          if [[ "$posted" -gt 0 || "$moved" -gt 0 ]]; then
+            code=0
+            problems=$(node "$PEPPELI/bin/peppeli.mjs" check-handoff "$ISSUE" --since "$AGENT_STARTED") || code=$?
+            # 2: GitHub couldn't be read, which says nothing about the hand-off.
+            if [[ "$code" -ne 1 ]]; then echo "Hand-off: ${problems:-not checked}"; exit 0; fi
+            stage=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))][0] // "none"')
+            {
+              printf '### Pipeline: `/%s` handed off without saying enough\n\n' "$SKILL"
+              printf 'Do next: %sadd what is missing in a comment, then put the label back (it was `%s`).\n\n' "${MENTION:+$MENTION }" "$stage"
+              printf '%s\n' "$problems" | sed 's/^/- /'
+              printf '\nRun: %s\n\nNext: `status:blocked`\n' "$RUN_URL"
+            } > "$RUNNER_TEMP/handoff.md"
+            block_issue
+            exit 0
+          fi
           # Silent stops of this stage since the issue last entered it (its status label
           # was added). A restart by a human, or a new hand-off, starts the count again.
           stage=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))][0] // ""')
@@ -449,11 +550,7 @@ jobs:
             gh workflow run "$(node "$PEPPELI/bin/peppeli.mjs" config workflows.agents)" --ref "$BRANCH" -f issue="$ISSUE"
             exit 0
           fi
-          for label in status:idea status:needs-approval status:approved status:needs-tests status:needs-dev status:needs-review status:reviewed status:needs-human; do
-            gh issue edit "$ISSUE" --remove-label "$label" >/dev/null 2>&1 || true
-          done
-          gh issue edit "$ISSUE" --add-label status:blocked
-          gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/handoff.md"
+          block_issue
 
   # Appends the row to costs.csv on the unprotected `bookkeeping` branch (pushes
   # to the default branch need a PR; the weekly audit copies the file there) and

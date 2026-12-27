@@ -2,7 +2,8 @@
 
 Shared rules for peppeli's role skills (`/peppeli:plan`, `/peppeli:test`,
 `/peppeli:develop`, `/peppeli:reviewer`, `/peppeli:triage` and `/peppeli:tech-lead`).
-They apply both locally and on GitHub. Below, `/plan` means
+They apply both locally and on GitHub. Locally, `/peppeli:run <n>` takes an issue through
+them with one subagent per role. Below, `/plan` means
 `/peppeli:plan`, and so on.
 
 ## The project
@@ -38,8 +39,12 @@ act:
 - Never skip a state. Never set `status:needs-human` yourself, except as triage,
   or as the reviewer after a human's PR comments were addressed; otherwise the
   approver does.
-- Only a human approves scenarios (`status:approved`). The planner may move the
-  label for them when their newest comment approves without asking for a change.
+- Only a human approves an issue's definition of done (`status:approved`). The planner
+  may move the label for them when their newest comment approves without asking for a
+  change.
+- `local` on an issue means a local session does its steps: the GitHub agents skip it.
+  Everything else is the same, the approver included. A local session adds it before
+  any `status:*` label, and never merges a PR, also not as admin.
 
 ```
 status:idea → /plan → status:needs-approval → you: status:approved → /test
@@ -62,13 +67,50 @@ skips planning (a bug with clear steps). The approver is `approve.sh` in the
 Pipeline workflow: every condition it checks is a fact, so it needs no agent
 (peppeli's `docs/upkeep.md`).
 
+## The issue format
+
+Every issue has two sections, before any code is written for it. `peppeli check-issue <n>`
+checks them, and `peppeli check-issue --body <file>` a body that isn't filed yet.
+
+- **`## Goal`**: one sentence on the outcome, for the user or, for a chore, for the
+  codebase.
+- **`## Done when`**, in one of two forms (or both):
+  - **Scenarios**: Given/When/Then, each with the tag of its requirement on the line
+    above, `@REQ-<issue>-1`, `@REQ-<issue>-2`, … Write `<issue>` as it stands while the
+    issue has no number; it means this issue. A scenario that changes an existing
+    requirement carries that one's id.
+  - **Checks**, when a scenario doesn't fit: one line saying why, then a list. Each item
+    ends in `Verified by:` and how: a named unit test, a command and its expected
+    result, a measured threshold, a doc section that must exist, or "human looks at X".
+
+```md
+## Goal
+
+The upkeep scripts finish within a minute.
+
+## Done when
+
+No scenario fits: nothing a user sees changes.
+
+- The scripts read each PR once. Verified by: the unit test "reads a PR once".
+- A run on 50 PRs takes under 60 s. Verified by: `time npm run upkeep`, measured.
+```
+
+There is no fast lane: a small fix has an issue too, and its "Done when" can be one line
+of why and one check.
+
 ## Branches
 
 - One branch per issue: `issue-<n>-<slug>`, created from the default branch by
   the tester. Later roles reuse it (`git fetch`, then `git switch issue-<n>-…`).
 - Never stack branches, force-push, or rewrite pushed history.
-- Commit messages: imperative subject, a body explaining why, and
-  `Refs #<n>` (the PR body carries `Closes #<n>`).
+- Commit messages: imperative subject, a body explaining why, and at the end
+  `Refs #<n>` (the PR body carries `Closes #<n>`) and `Role: <skill>`, each on a line of
+  its own: `Role: test`, `Role: develop`, `Role: tech-lead`.
+- A role commits only its own files (`peppeli check-agent-commits`, in CI): the tester
+  feature files, tests, what tests are made of (`testFiles` in the config) and the
+  ledger; the developer anything but feature files; the reviewer, planner and triage
+  nothing. A merge of the default branch is not counted.
 - While an issue waits in `status:reviewed` or `status:needs-human`, the pipeline
   may add commits to its branch: a merge of the default branch, and generated files rendered again
   (snapshot baselines). So always `git pull` before you work on a branch, and
@@ -91,6 +133,10 @@ Two readers, two styles:
 
 ## Comments
 
+**Everything is said on the issue.** Every question, answer, decision and handoff is a
+comment there, also when it was said in a chat first, so whoever picks the issue up knows
+what was decided and what to do next.
+
 Every role ends with **one** issue comment. The reader is a human who has to act
 on it and the next agent, who has little context. Write for both:
 
@@ -103,6 +149,14 @@ Do next: <the one thing the reader must do, or "nothing">
 
 Next: `status:<next>`
 ```
+
+Write the comment first, then move the label to the status it names (the move starts the
+next role). `peppeli check-handoff <n>` checks the heading, `Do next:`, `Next:` and the
+label; on GitHub a run that fails it blocks the issue. When the label stays, `Next:` names
+the one it has. When you block, it is `status:blocked`.
+
+A decision you took yourself (an open question you answered with your recommendation) is
+one of the bullets: the question, the options and the one you took.
 
 Rules (adapted from [i-have-adhd](https://github.com/ayghri/i-have-adhd)):
 
@@ -177,8 +231,10 @@ Do next: @<login> reply with your choices, e.g. `1a 2b`.
 Next: `status:idea` (waiting for your answers)
 ```
 
-Locally, the same rules apply through AskUserQuestion: your recommendation first,
-its label ending in "(Recommended)".
+Locally, post the same comment, then ask through AskUserQuestion too: your
+recommendation first, its label ending in "(Recommended)". Before you go on, write the
+human's answer or approval back to the issue as a comment. A subagent can't ask; it posts
+the comment and stops, and `/peppeli:run` asks.
 
 **Trust marker (planner only).** When `/plan` writes the ticket after the human
 answered its questions, its comment carries one hidden line
@@ -305,7 +361,8 @@ rule that should change) becomes a new issue, never a TODO in code:
 
 1. Search first (`gh issue list --search "<words>" --state open`) and link an
    existing issue instead of duplicating it.
-2. Otherwise write the body to `.agent-tmp/followup-<n>.md` and run
+2. Otherwise write the body, with a Goal and Done when ("The issue format"), to
+   `.agent-tmp/followup-<n>.md` and run
    `gh issue create --title "…" --label type:bug|type:feature|type:chore --body-file .agent-tmp/followup-<n>.md`.
    Say where it was found (`Found while working on #<n>`). Don't add a
    `status:*` label; a human decides when it enters the pipeline.
@@ -336,11 +393,13 @@ When requirements are on (`requirements` in the config):
   tickets running in parallel can't take the same id. The project's Gherkin runner
   (e.g. playwright-bdd) turns each scenario into a test, so a scenario proves itself.
 - **A human approves them, so write them for a human**: plain user steps, the
-  real UI text in quotes, one behaviour each. No selectors, routes, ids or tags.
+  real UI text in quotes, one behaviour each. No selectors, routes or test ids; the
+  only tag is the requirement's.
 
   ```gherkin
   Feature: Comic library
 
+    @REQ-98-1
     Scenario: Delete a comic
       Given I have a comic "Moon"
       When I press "Delete Moon"
@@ -349,7 +408,8 @@ When requirements are on (`requirements` in the config):
 
 - The **planner** writes them in the ticket; the human approves them
   (`status:approved`).
-- The **tester** copies them into feature files and adds the id tags. Wording may
+- The **tester** copies them into feature files with their id tags, and deletes the
+  scenarios (and their tests) that a ticket removes. Wording may
   change (a typo, an existing step's phrasing); meaning may not.
 - **After approval, a change in meaning goes back to the human.** Whoever finds
   that a Given, When or Then must change posts the new scenario in their comment

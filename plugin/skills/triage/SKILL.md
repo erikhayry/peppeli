@@ -38,7 +38,9 @@ comments **after** the last agent comment are new.
 | Approval only                | "LGTM"                                     | nothing; the human (or the approver) merges                    |
 
 If comments need both tests and code, go to `status:needs-tests` (the tester
-goes first and the developer follows). The human asked for a behaviour change
+goes first and the developer follows). A changed "Done when" keeps the protocol's format
+("The issue format"): a new scenario gets the issue's next id (`@REQ-$0-<n>`), a changed
+one keeps its id, a new check ends in `Verified by:`. The human asked for a behaviour change
 themselves, so the changed scenarios need no new approval.
 
 From `status:reviewed`, a question or an out-of-scope comment moves the issue to
@@ -58,6 +60,6 @@ unclear, ask on the PR and leave the status unchanged.
 
 **Always comment, even when nothing changes.** If every new comment is an
 approval, information or a question you answered, post
-`### Triage: no action needed` with one line per comment saying why, and
-`Next: status:<current> (unchanged)`. A run without a comment looks like a
+`### Triage: no action needed` with `Do next: nothing`, one line per comment saying why,
+and `Next: status:<current> (unchanged)`. A run without a comment looks like a
 failure to the human.

@@ -48,17 +48,20 @@ generated files), so what reaches you needs a decision:
   and follow the existing structure for this kind of change.
 - **Don't edit the tester's tests or scenarios.** If one is wrong (e.g. it
   contradicts the ticket), block and explain; don't make it pass by changing it.
-  Fixing an obvious typo is fine; say so in your comment.
+  You may fix an obvious typo in a step or a test, and say so in your comment. A feature
+  file is never yours to change: CI fails a commit that does.
 - **A scenario can't be built as approved** (it contradicts the app or another
   scenario): comment the scenario you propose (`Changes REQ-…:` and a gherkin
   block) and move `status:needs-dev` → `status:needs-approval`. The human decides.
-- For `Removes REQ-…`: delete the scenario (or ledger entry) and its now-obsolete
-  tests together.
+- For `Removes REQ-…`: the tester deleted the scenario and its tests; remove the
+  behaviour and the code only it used.
+- A ticket with checks instead of scenarios: make each check true, and run the ones
+  verified by a command.
 - Apply the "Developer" section of the project's `pipeline.md`, if any.
 
 ## 3. Verify
 
-First commit and push what you have (`Refs #$0`): on GitHub a run that stops
+First commit and push what you have (`Refs #$0` and `Role: develop`): on GitHub a run that stops
 loses everything that isn't pushed.
 
 Then make sure the branch has a PR, so CI tests every push while you and the
@@ -95,7 +98,7 @@ and say so in your comment.
 
 ## 6. Hand off
 
-Commit (`Refs #$0`, explaining why in the body), then `git push`. Comment with
+Commit (why in the body, then the lines `Refs #$0` and `Role: develop`), then `git push`. Comment with
 the protocol format (short: protocol, "Comments"): files changed, one line on
 why, checks in one line, snapshots updated (yes/no). Then move
 `status:needs-dev` → `status:needs-review`. Leave the PR a draft; the reviewer

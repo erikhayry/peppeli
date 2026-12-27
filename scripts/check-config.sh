@@ -25,6 +25,9 @@ export PEPPELI_CONFIG=$work/missing.json
 expect default-check-name test peppeli config ci.check
 expect default-wip-limit 5 peppeli config wipLimit
 expect default-agent-timeout 60 peppeli config agentTimeout
+expect default-gates false peppeli config gates
+echo '{ "gates": true, "testFiles": ["spec/*"] }' > "$work/gates.json"
+expect gates-on "$work/gates.json: ok" env PEPPELI_CONFIG="$work/gates.json" node "$root/bin/peppeli.mjs" config check
 expect default-list '' peppeli config commands.checks
 expect develop-defaults "model=haiku
 turns=150

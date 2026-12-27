@@ -1,0 +1,36 @@
+# The issue form: https://github.com/erikhayry/peppeli (protocol, "The issue format").
+# Written by `peppeli init`; `peppeli check-issue <n>` checks what it makes.
+name: Issue
+description: A feature, bug or chore with a goal and a definition of done
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: One sentence on the outcome, for the user or, for a chore, for the codebase.
+      placeholder: A reader can delete a comic from their library.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: >-
+        Given/When/Then scenarios. If a scenario doesn't fit, one line saying why, then a
+        list of checks that each end in "Verified by:" and a named test, a command and its
+        result, a measured threshold, a doc section, or "human looks at X".
+      placeholder: |
+        @REQ-<issue>-1
+        Scenario: Delete a comic
+          Given I have a comic "Moon"
+          When I press "Delete Moon"
+          Then I don't see "Moon" in my library
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Why, links, what is out of scope.
+    validations:
+      required: false

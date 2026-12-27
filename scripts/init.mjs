@@ -4,11 +4,16 @@
 //                                       peppeli's workflows (the triggers live here)
 //   peppeli.config.json                 commands and setup, guessed from package.json
 //   .claude/settings.json               the peppeli plugin, for local runs
+//   .github/ISSUE_TEMPLATE/issue.yml    an issue form that asks for a goal and a
+//                                       definition of done
 //   docs/rules/pipeline.md              a place for project-specific role steps
 //   .gitignore                          .agent-tmp/, where agents write comment bodies
 //                                       (and node_modules/ when init creates the file)
 //
-//   peppeli init [--ref v2] [--force] [--dry-run]
+//   peppeli init [--ref v2] [--gates] [--force] [--dry-run]
+//
+// --gates turns the gates on (docs/upkeep.md, "Gates"): `gates` in a new config, and
+// the hooks in .claude/settings.json. A config that has `gates: true` gets them too.
 //
 // Existing files are left alone, except that .claude/settings.json and .gitignore
 // get the lines they lack. --force rewrites the workflow files. Prints what is
@@ -28,6 +33,7 @@ const option = (name, fallback) => {
 const ref = option('--ref', 'v2');
 const force = flag('--force');
 const dryRun = flag('--dry-run');
+const askedGates = flag('--gates');
 const root = option('--dir', repoRoot());
 const log = [];
 
@@ -62,6 +68,7 @@ function guessConfig() {
 		$schema: 'https://raw.githubusercontent.com/erikhayry/peppeli/v2/peppeli.schema.json',
 		defaultBranch: 'main',
 		ci: { workflow: 'ci.yml', name: 'CI', check: 'test' },
+		...(askedGates ? { gates: true } : {}),
 		commands: {
 			checks: [...checks, `${peppeli} check-requirements`, `${peppeli} changelog check`],
 			test: scripts.test ? run('test') : '',
@@ -92,6 +99,7 @@ for (const name of ['agents.yml', 'pipeline.yml', 'regenerate.yml']) {
 	write(join('.github/workflows', name), fill(template, values), { overwrite: force });
 }
 
+write('.github/ISSUE_TEMPLATE/issue.yml', readFileSync(join(TEMPLATES, 'issue.yml'), 'utf8'));
 write(CONFIG_FILE, guessConfig());
 write(join(config?.rules ?? 'docs/rules', 'pipeline.md'), readFileSync(join(TEMPLATES, 'docs/pipeline.md'), 'utf8'));
 
@@ -103,6 +111,18 @@ settings.extraKnownMarketplaces ??= {};
 settings.extraKnownMarketplaces.peppeli ??= { source: { source: 'github', repo: 'erikhayry/peppeli' } };
 settings.enabledPlugins ??= {};
 settings.enabledPlugins['peppeli@peppeli'] ??= true;
+// The hook runs before every edit and shell command, so it calls the installed CLI
+// directly: `pnpm exec` and `npx` would add their start-up time to each.
+const HOOK = 'node "$CLAUDE_PROJECT_DIR/node_modules/peppeli/bin/peppeli.mjs" hook';
+const gates = askedGates || config?.gates === true;
+if (gates && !JSON.stringify(settings.hooks ?? {}).includes('peppeli.mjs')) {
+	settings.hooks ??= {};
+	settings.hooks.PreToolUse ??= [];
+	settings.hooks.PreToolUse.push({
+		matcher: 'Bash|Edit|Write|MultiEdit|NotebookEdit',
+		hooks: [{ type: 'command', command: HOOK, timeout: 60 }],
+	});
+}
 if (JSON.stringify(settings) !== before) {
 	write(settingsPath, `${JSON.stringify(settings, null, '\t')}\n`, { overwrite: true });
 } else {
@@ -138,4 +158,10 @@ ${dryRun ? 'Dry run: nothing was written.\n\n' : ''}Left to do by hand (docs/set
    pull requests.
 6. Requirements are scenarios in .feature files: add a Gherkin runner for your
    tests (e.g. playwright-bdd).
-7. Optional: the approver App, so clean PRs merge without you.`);
+7. Optional: the approver App, so clean PRs merge without you.
+8. ${
+	gates
+		? `Gates: ${config && !config.gates ? `set "gates": true in ${CONFIG_FILE}, and ` : ''}add a CI step that runs: ${peppeli} check-issue --pr`
+		: `Optional: hold every issue to a goal and a definition of done, and local sessions
+   to the pipeline's steps, with ${peppeli} init --gates (docs/upkeep.md, "Gates").`
+}`);

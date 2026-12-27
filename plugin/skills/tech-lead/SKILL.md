@@ -52,7 +52,8 @@ Merge it into an existing lesson or rule rather than duplicating.
 The changelog needs nothing from you: the PR brought its own entry.
 
 If the requirements or the lessons need edits, make them on a branch
-`ledger-<pr>` from the default branch and open a small PR (`type:chore`). Change
+`ledger-<pr>` from the default branch and open a small PR (`type:chore`). End each commit
+message with the line `Role: tech-lead`, here and in the audit. Change
 only wording in a scenario; a change in meaning is a new ticket, since a human
 approves scenarios. Otherwise comment "Requirements consistent, no new review
 lessons" on the PR.
@@ -89,13 +90,16 @@ lessons" on the PR.
      so say so in the issue.
 5. Report in **one** issue titled "Weekly tech-lead audit". Find it with
    `gh issue list --search "Weekly tech-lead audit in:title" --state open`;
-   create it (`type:chore`) only if none is open. Add one comment per audit
+   create it (`type:chore`) only if none is open, with a Goal and Done when like every
+   issue (protocol, "The issue format"; for example one check: this week's audit is a
+   comment here. Verified by: human looks at the comment). Add one comment per audit
    with sections: Requirements, Flaky tests, Stuck issues, Costs (the week's
    totals), Time (the slowest stage and who issues wait for, from
    `docs/lifecycle.md`), Trust (copy the figures from `docs/trust.md`; say if there
    is no data yet), and the issues filed. Never open a second audit issue.
 6. File a `type:chore` issue for each actionable finding, unless an open issue
-   already covers it (search first). Don't change code.
+   already covers it (search first), with a Goal and Done when in the protocol's format:
+   the finding's outcome, and the figure or command that will show it. Don't change code.
 7. Open one PR on a branch `audit-<yyyy-mm-dd>` from the default branch with
    `docs/costs.csv`, `docs/costs.md`, `docs/trust.csv`, `docs/trust.md`,
    `docs/lifecycle.md` and any wording-only requirement fixes. Skip it if nothing changed.

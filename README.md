@@ -57,7 +57,13 @@ Then follow the steps `init` prints: [docs/setup.md](docs/setup.md).
 
   Every comment that needs you mentions the logins in `notify`, so GitHub
   notifies you.
-- **Locally:** the same skills, e.g. `/peppeli:plan "an idea"` or `/peppeli:develop 42`.
+- **Locally:** `/peppeli:run 42` takes an issue through the same steps, each role as its
+  own subagent; the `local` label keeps the GitHub agents off it. Single roles work too,
+  e.g. `/peppeli:plan "an idea"`.
+
+Every issue has a **Goal** and a **Done when** (scenarios, or checks that say how they are
+verified). `"gates": true` in the config enforces that, and holds local sessions to the
+same steps: [docs/upkeep.md](docs/upkeep.md#gates).
 
 The rules every agent follows are in [plugin/protocol.md](plugin/protocol.md); the
 config in [docs/config.md](docs/config.md); what the upkeep does in
