@@ -4,7 +4,7 @@
 # shellcheck disable=SC2154 # issue-cases-lib.sh sets root, work, good, out and failed
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/issue-cases-lib.sh"
-unset PEPPELI_CONFIG GITHUB_ACTIONS
+unset PEPPELI_CONFIG
 
 git init --quiet "$work/repo"
 cd "$work/repo" || exit 1

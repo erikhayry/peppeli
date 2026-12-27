@@ -6,6 +6,8 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 export failed=0
+# In CI these describe the pull request being tested, not the cases.
+unset GITHUB_HEAD_REF GITHUB_BASE_REF GITHUB_ACTIONS
 
 mkdir "$work/bin" "$work/stub"
 printf '#!/usr/bin/env bash\nexec node "%s" "$@"\n' "$root/scripts/fixtures/issue/gh" > "$work/bin/gh"
