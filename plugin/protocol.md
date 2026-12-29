@@ -3,7 +3,8 @@
 Shared rules for peppeli's role skills (`/peppeli:plan`, `/peppeli:test`,
 `/peppeli:develop`, `/peppeli:reviewer`, `/peppeli:triage` and `/peppeli:tech-lead`).
 They apply both locally and on GitHub. Locally, `/peppeli:run <n>` takes an issue through
-them with one subagent per role. Below, `/plan` means
+them with one subagent per role, and `/peppeli:idea <idea>` files an idea and runs only
+the planner. Below, `/plan` means
 `/peppeli:plan`, and so on.
 
 ## The project
@@ -234,7 +235,7 @@ Next: `status:idea` (waiting for your answers)
 Locally, post the same comment, then ask through AskUserQuestion too: your
 recommendation first, its label ending in "(Recommended)". Before you go on, write the
 human's answer or approval back to the issue as a comment. A subagent can't ask; it posts
-the comment and stops, and `/peppeli:run` asks.
+the comment and stops, and `/peppeli:run` or `/peppeli:idea` asks.
 
 **Trust marker (planner only).** When `/plan` writes the ticket after the human
 answered its questions, its comment carries one hidden line

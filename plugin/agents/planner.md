@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Planner role. writes an issue's goal and definition of done. Started by /peppeli:run with an issue number, never on Claude's own initiative.
+description: Planner role. writes an issue's goal and definition of done. Started by /peppeli:run or /peppeli:idea with an issue number, never on Claude's own initiative.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: opus
 maxTurns: 60

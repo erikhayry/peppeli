@@ -6,7 +6,7 @@
 		{
 			"name": "peppeli",
 			"source": "./plugin",
-			"description": "Role skills (plan, test, develop, reviewer, triage, tech-lead), run (each role as its own subagent) and the pipeline-expert subagent for peppeli's label-driven pipeline"
+			"description": "Role skills (plan, test, develop, reviewer, triage, tech-lead), idea (files an idea and plans it), run (each role as its own subagent) and the pipeline-expert subagent for peppeli's label-driven pipeline"
 		}
 	]
 }

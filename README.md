@@ -57,6 +57,9 @@ Then follow the steps `init` prints: [docs/setup.md](docs/setup.md).
 
   Every comment that needs you mentions the logins in `notify`, so GitHub
   notifies you.
+- **From an idea:** `/peppeli:idea let me undo a delete` files it as an issue, runs the
+  planner on it as a subagent, and asks you its questions and for the approval right there.
+  It builds nothing: the GitHub agents go on from there, or `/peppeli:run`.
 - **Locally:** `/peppeli:run 42` takes an issue through the same steps, each role as its
   own subagent; the `local` label keeps the GitHub agents off it. Single roles work too,
   e.g. `/peppeli:plan "an idea"`.
