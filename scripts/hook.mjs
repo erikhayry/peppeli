@@ -1,7 +1,8 @@
 // A Claude Code PreToolUse hook (`peppeli init --gates` writes it to
 // .claude/settings.json). It holds a local session to the pipeline's steps:
 //
-//   gh issue create           the body has a goal and a definition of done
+//   gh issue create           the body has a goal and a definition of done, unless it is
+//                             labelled status:idea: the planner writes them (/peppeli:idea)
 //   git commit, gh pr create  on an issue-<n> branch: the issue has both and was approved
 //   Edit, Write               on an issue-<n> branch: only in a subagent, so code changes
 //                             through a role (/peppeli:run), not the main session
@@ -97,6 +98,18 @@ function option(words, long, short) {
 	return null;
 }
 
+/** The labels a `gh issue create` sets: `--label` may repeat, and each may hold several. */
+function labelsOf(words) {
+	return words
+		.flatMap((word, i) => {
+			if (word === '--label' || word === '-l') {
+				return (words[i + 1] ?? '').split(',');
+			}
+			return word.startsWith('--label=') ? word.slice('--label='.length).split(',') : [];
+		})
+		.map((label) => label.trim());
+}
+
 const UNREADABLE = 'Write the issue body to a file first and pass it with --body-file, so it can be checked.';
 
 function checkNewIssue(words, heredocs, cwd) {
@@ -104,6 +117,9 @@ function checkNewIssue(words, heredocs, cwd) {
 	const origin = git(cwd, 'remote', 'get-url', 'origin').replace(/\.git$/, '');
 	if (repo && origin && !origin.toLowerCase().endsWith(repo.replace(/^.*github\.com\//, '').toLowerCase())) {
 		return; // another repository's issue
+	}
+	if (labelsOf(words).includes('status:idea')) {
+		return; // the planner writes its goal, and nothing is built before it is approved
 	}
 	const file = option(words, '--body-file', '-F');
 	let body = option(words, '--body', '-b');

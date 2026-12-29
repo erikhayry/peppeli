@@ -31,6 +31,10 @@ expect 'a bad body file' 2 'The issue has no goal' bash_call 'gh issue create --
 expect 'a bad body file after another command' 2 'The issue has no goal' bash_call 'git status && gh issue create -t Bug -F bad.md'
 expect 'a bad inline body' 2 'no definition of done' bash_call "gh issue create --title Bug --body 'It is broken; fix it'"
 expect 'no body' 2 'Write the issue body to a file' bash_call 'gh issue create --title Bug'
+expect 'a raw idea' 0 '' bash_call 'gh issue create --title Bug --label local --label status:idea --body-file bad.md'
+expect 'a raw idea with its labels in one' 0 '' bash_call 'gh issue create --title Bug --label=local,status:idea --body-file bad.md'
+expect 'a bad body with other labels' 2 'The issue has no goal' bash_call 'gh issue create --title Bug --label local --label type:bug --body-file bad.md'
+expect 'a bad body that names the label' 2 'The issue has no goal' bash_call 'gh issue create --title "Use status:idea" --body-file bad.md'
 expect 'a missing file' 2 'Write the issue body to a file' bash_call 'gh issue create --title Bug --body-file nope.md'
 expect 'a good heredoc' 0 '' bash_call "gh issue create --title Delete --body \"\$(cat <<'EOF2'
 $good

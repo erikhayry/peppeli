@@ -104,7 +104,7 @@ any code is written for it, and work from a local prompt to the same steps as th
 | `status:approved` or `status:needs-tests` is added     | The same                                                                   | The same, and `/test` doesn't start                               |
 | CI on a PR (`peppeli check-issue --pr`)                | The issue was approved once, and each scenario it promises has a tagged test | The check fails                                                 |
 | CI on a PR (`peppeli check-agent-commits`)             | Agent commits have a `Role: <skill>` line                                  | The check fails                                                   |
-| Local: `gh issue create` (hook)                        | The body, before it is filed                                               | The command is blocked                                            |
+| Local: `gh issue create` (hook)                        | The body, before it is filed, unless it is labelled `status:idea`          | The command is blocked                                            |
 | Local: `git commit`, `gh pr create` on `issue-<n>-…` (hook) | Goal, Done when, and approved                                         | The command is blocked                                            |
 | Local: Edit and Write on `issue-<n>-…` (hook)          | They come from a subagent                                                  | The edit is blocked; notes in `.agent-tmp/` are fine              |
 
