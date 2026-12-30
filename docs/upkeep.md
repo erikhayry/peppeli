@@ -67,9 +67,11 @@ the approval, and the next run approves the new commit once its checks pass.
   `status:reviewed`; the approver marks a draft ready before it approves.
 - One agent runs per issue at a time. A failed or timed-out run sets
   `status:blocked` and links the run. A run that ends without its hand-off comment
-  is retried once, then blocked. A run whose comment says too little for the next role
+  is retried once, then blocked. A run whose comment leaves out a line of the format
   (`peppeli check-handoff`: a `### <Role>:` heading, `Do next:`, and a `Next:` that is the
-  label it set), or that moved the label with no comment, is blocked at once.
+  label it set) gets it added in a "Pipeline: completed the hand-off" comment, and the
+  issue goes on. A comment that names another status than the label, or a label moved with
+  no comment, is blocked at once.
 - An issue labelled `local` starts no agent, whatever its status: a local session does
   its steps (`/peppeli:run <n>`). The approver and the bounces treat its PR like any
   other; after a bounce to `status:needs-dev`, run `/peppeli:run <n>` again. It counts

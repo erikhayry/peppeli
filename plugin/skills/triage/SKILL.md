@@ -13,6 +13,9 @@ A human commented on the PR for issue #$0. Decide who acts on it. You don't
 change code or tests. Follow peppeli's protocol (`../../protocol.md` from this
 skill's directory), especially "Running commands".
 
+Run one plain command per Bash call: never `cd` (you start in the repository's root), and no
+`&&`, `;`, pipes or redirects; they are denied. Read and search files with Read, Glob and Grep.
+
 ## Issue
 
 !`gh issue view $0 --json number,title,labels,body,comments --jq '{number,title,labels:[.labels[].name],body,comments:(.comments|map(select(.body|startswith("<!-- cost-so-far")|not))|.[-4:]|map({author:.author.login,body}))}'`

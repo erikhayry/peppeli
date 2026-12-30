@@ -25,6 +25,12 @@
 | gh issue | 2 | 2 |
 | pnpm exec | 1 | 1 |
 
+## Denied commands, as written
+
+| Skill | Command |
+| --- | ---: |
+| develop | cd /repo && gh issue list --search … \| head -5 |
+
 ## Files read more than once in a run
 
 | File | Runs | Reads |
