@@ -158,6 +158,25 @@ comment 09:59 human "${handoff/Tester/Human}"
 expect 'only others commented' 1 'The label moved with no comment' peppeli check-handoff 5
 after_tester 09:59 "$handoff"
 expect 'nothing since the run started' 1 'The label moved with no comment' peppeli check-handoff 5 --since 2026-01-01T10:30:00Z
+# --complete writes the lines a role left out, when its comment and label are there.
+completed() { MENTION=@owner peppeli check-handoff 5 --complete "$@"; }
+after_tester 09:59 "$handoff"
+expect 'nothing to complete' 0 'hand-off ok' completed
+after_tester 09:59 'Done.' status:needs-dev 'claude[bot]'
+expect 'completing for an agent' 3 'Next: `status:needs-dev`' completed
+[[ $out == *'Do next: nothing; `/develop`'* && $out != *@owner* ]] || fail 'completing for an agent' "$out"
+after_tester 09:59 'Done.' status:needs-approval 'claude[bot]'
+expect 'completing for a human' 3 'Do next: @owner read the comment above' completed
+after_tester 09:59 'Done.' status:blocked 'claude[bot]'
+expect 'a block needs its own words' 1 "doesn't say what to do next" completed
+after_tester 09:59 "$handoff" status:needs-review
+expect 'a disagreement is not completed' 1 'The comment and the label disagree' completed
+after_tester 07:00 "$handoff"
+expect 'no comment is not completed' 1 'The label moved with no comment' completed
+issue "$good" status:approved
+at 08:00 status:approved
+comment 09:59 'claude[bot]' 'Done.'
+expect 'a label that stayed is not completed' 1 'has no "### <Role>:" heading' completed --since 2026-01-01T09:00:00Z
 STUB_FAIL=1 expect 'hand-off, GitHub unreachable' 2 "couldn't be read" peppeli check-handoff 5
 
 # --- issue-gate.mjs ---

@@ -472,9 +472,10 @@ jobs:
       # Every role ends with an issue comment that says what to do next, and the label
       # it names (plugin/protocol.md; `peppeli check-handoff`). A run that did neither
       # handed nothing off: the first time, run the same stage again; a second silent
-      # stop blocks the issue, listing what was denied. A run that commented or moved the
-      # label, but not so that the next role can go on, blocks at once: its work is
-      # done, and running the stage again would repeat it.
+      # stop blocks the issue, listing what was denied. A run that commented and moved the
+      # label but left out a line of the format gets it written here, from the label: its
+      # work is done, and the next role can go on. Any other half hand-off (a move with no
+      # comment, a comment that disagrees with the label) blocks at once.
       - name: Check the hand-off
         id: handoff
         if: always() && steps.claude.outcome == 'success' && needs.route.outputs.issue != ''
@@ -507,7 +508,13 @@ jobs:
           }
           if [[ "$posted" -gt 0 || "$moved" -gt 0 ]]; then
             code=0
-            problems=$(node "$PEPPELI/bin/peppeli.mjs" check-handoff "$ISSUE" --since "$AGENT_STARTED") || code=$?
+            problems=$(node "$PEPPELI/bin/peppeli.mjs" check-handoff "$ISSUE" --since "$AGENT_STARTED" --complete) || code=$?
+            # 3: only lines of the format are missing, and $problems is the comment that adds them.
+            if [[ "$code" -eq 3 ]]; then
+              printf '%s\n' "$problems" > "$RUNNER_TEMP/handoff.md"
+              gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/handoff.md"
+              exit 0
+            fi
             # 2: GitHub couldn't be read, which says nothing about the hand-off.
             if [[ "$code" -ne 1 ]]; then echo "Hand-off: ${problems:-not checked}"; exit 0; fi
             stage=$(gh issue view "$ISSUE" --json labels --jq '[.labels[].name | select(startswith("status:"))][0] // "none"')

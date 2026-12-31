@@ -172,6 +172,21 @@ function isCompound(command) {
 	return /&&|\|\||[|;<>`\n]|\$\(/.test(bare);
 }
 
+// The first line of a command, cut short, without what it quotes (comment bodies, search
+// words) or anything that looks like a token or key: everyone can read a public
+// repository's digests.
+const SECRET =
+	/\b(?:gh[a-z]_\w+|github_pat_\w+|sk-[\w-]+|AIza[\w-]+|eyJ[\w.-]+)|((?:token|key|secret|password|authorization)\s*[=:]\s*)\S+/gi;
+const shapeOf = (command) =>
+	String(command ?? '')
+		.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, '…')
+		// A quote that is never closed: nothing after it is known to be safe.
+		.replace(/["'].*/s, '…')
+		.split('\n')[0]
+		.trim()
+		.replace(SECRET, (_, name = '') => `${name}***`)
+		.slice(0, 120);
+
 const sortedCounts = (counts) => Object.fromEntries([...counts].sort(byName));
 
 function increment(counts, key) {
@@ -228,6 +243,13 @@ function digest(file) {
 		);
 	}
 
+	// The commands themselves, so the audit can see which form was denied, not only its
+	// first words.
+	const deniedTexts = denials
+		.filter((d) => d.tool_name === 'Bash')
+		.slice(0, 10)
+		.map((d) => shapeOf(d.tool_input?.command));
+
 	const env = process.env;
 	return `${JSON.stringify(
 		{
@@ -240,6 +262,7 @@ function digest(file) {
 			cost_usd: typeof result.total_cost_usd === 'number' ? result.total_cost_usd : 0,
 			permission_denials_count: denials.length,
 			permission_denials: sortedCounts(deniedCommands),
+			denied_commands: deniedTexts,
 			tool_calls: sortedCounts(toolCalls),
 			bash_prefixes: sortedCounts(bashPrefixes),
 			files_read_more_than_once: sortedCounts(new Map([...reads].filter(([, n]) => n > 1))),
@@ -340,6 +363,13 @@ function actions(dir) {
 			'Denied commands',
 			['Command', 'Denials', 'Runs'],
 			ranked(digests, (d) => d.permission_denials, 1).map(counts),
+		),
+		section(
+			'Denied commands, as written',
+			['Skill', 'Command'],
+			digests
+				.flatMap((d) => (d.denied_commands ?? []).map((text) => [d.skill, text]))
+				.slice(0, 40),
 		),
 		section(
 			'Files read more than once in a run',

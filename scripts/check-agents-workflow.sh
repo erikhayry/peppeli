@@ -109,9 +109,17 @@ issue "$good" status:needs-dev
 at 08:00 status:approved
 comment 09:10 'claude[bot]' "${said/Do next: nothing/}"
 at 09:11 status:needs-dev
-expect 'a comment that says too little' 0 '' handoff
-[[ $(labels) == status:blocked ]] || fail 'a comment that says too little' "labels $(labels)"
-[[ $(newest) == *"doesn't say what to do next"* && $(newest) == *'it was `status:needs-dev`'* ]] || fail 'a comment that says too little' "$(newest)"
+expect 'a comment that leaves out a line' 0 '' handoff
+[[ $(labels) == status:needs-dev ]] || fail 'a comment that leaves out a line' "labels $(labels)"
+[[ $(newest) == '### Pipeline: completed the hand-off'* && $(newest) == *'/develop'* ]] || fail 'a comment that leaves out a line' "$(newest)"
+
+issue "$good" status:needs-dev
+at 08:00 status:approved
+comment 09:10 'claude[bot]' "${said/needs-dev/needs-review}"
+at 09:11 status:needs-dev
+expect 'a comment that disagrees with the label' 0 '' handoff
+[[ $(labels) == status:blocked ]] || fail 'a comment that disagrees with the label' "labels $(labels)"
+[[ $(newest) == *'The comment and the label disagree'* && $(newest) == *'it was `status:needs-dev`'* ]] || fail 'a comment that disagrees with the label' "$(newest)"
 
 issue "$good" status:needs-dev
 at 08:00 status:approved

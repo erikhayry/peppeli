@@ -18,6 +18,9 @@ Input: `$ARGUMENTS`: an idea in quotes, or an issue number labelled
 `status:idea` (the idea is the issue body; earlier answers are in its comments)
 or `status:needs-approval` (the human commented on your scenarios).
 
+Run one plain command per Bash call: never `cd` (you start in the repository's root), and no
+`&&`, `;`, pipes or redirects; they are denied. Read and search files with Read, Glob and Grep.
+
 ## 1. Understand
 
 - Read `peppeli.config.json` (with Read) for the requirements and rules paths.

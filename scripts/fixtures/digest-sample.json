@@ -11,6 +11,10 @@
     "cd (compound)": 1,
     "gh issue": 1
   },
+  "denied_commands": [
+    "gh issue comment 84 --body …",
+    "cd /repo && gh issue list --search … | head -5"
+  ],
   "tool_calls": {
     "Bash": 5,
     "Edit": 1,

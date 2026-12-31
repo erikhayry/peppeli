@@ -10,6 +10,9 @@
   "permission_denials": {
     "gh issue": 1
   },
+  "denied_commands": [
+    "cd /repo && gh issue list --search … | head -5"
+  ],
   "tool_calls": {
     "Bash": 4,
     "Edit": 1,

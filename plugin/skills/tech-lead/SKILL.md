@@ -16,6 +16,9 @@ Follow peppeli's protocol (`../../protocol.md` from this skill's directory):
 "Requirements" and "Running commands". If requirements are off
 (`"requirements": false`), skip every step about them.
 
+Run one plain command per Bash call: never `cd` (you start in the repository's root), and no
+`&&`, `;`, pipes or redirects; they are denied. Read and search files with Read, Glob and Grep.
+
 Mode: `$0`, target: `$1`.
 
 ## consult <issue>
